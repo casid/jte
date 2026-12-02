@@ -1,4 +1,4 @@
-name: "Validate External Links"
+name: "Validate Links"
 
 # External links are outside the project's control (e.g. 429s from Sonatype), so
 # pull requests only check internal links and anchors against a local docs build
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  validate-external-links:
+  validate-links:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -862,6 +862,138 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void functionTypeParam() {
+        givenTag("named", """
+                @param f: (Int) -> String
+                ${f(42)}\
+                """);
+        givenTemplate("@template.tag.named(f = { it.toString() })");
+
+        thenOutputIs("42");
+    }
+
+    @Test
+    void functionTypeParam_multipleArguments() {
+        givenTag("named", """
+                @param f: (Int, Int) -> Int
+                ${f(40, 2)}\
+                """);
+        givenTemplate("@template.tag.named(f = { a, b -> a + b })");
+
+        thenOutputIs("42");
+    }
+
+    @Test
+    void functionTypeParam_noArguments() {
+        givenTag("named", """
+                @param f: () -> String
+                ${f()}\
+                """);
+        givenTemplate("@template.tag.named(f = { \"hi\" })");
+
+        thenOutputIs("hi");
+    }
+
+    @Test
+    void functionTypeParam_noSpacesAroundArrow() {
+        givenTag("named", """
+                @param f:(Int)->String
+                ${f(1)}\
+                """);
+        givenTemplate("@template.tag.named(f = { it.toString() })");
+
+        thenOutputIs("1");
+    }
+
+    @Test
+    void functionTypeParam_nestedParentheses() {
+        givenTag("named", """
+                @param f: ((Int) -> Int) -> Int
+                ${f { it + 1 }}\
+                """);
+        givenTemplate("@template.tag.named(f = { g -> g(41) })");
+
+        thenOutputIs("42");
+    }
+
+    @Test
+    void functionTypeParam_insideGeneric() {
+        givenTag("named", """
+                @param fs: Map<String, (Int) -> Int>
+                ${fs["a"]!!(41)}\
+                """);
+        givenTemplate("@template.tag.named(fs = mapOf(\"a\" to { x: Int -> x + 1 }))");
+
+        thenOutputIs("42");
+    }
+
+    @Test
+    void functionTypeParam_withDefault() {
+        givenTag("named", """
+                @param f: (Int) -> String = { "default" + it }
+                ${f(1)}\
+                """);
+        givenTemplate("@template.tag.named()");
+
+        thenOutputIs("default1");
+    }
+
+    @Test
+    void functionTypeParam_withDefault_overridden() {
+        givenTag("named", """
+                @param f: (Int) -> String = { "default" + it }
+                ${f(1)}\
+                """);
+        givenTemplate("@template.tag.named(f = { \"custom\" + it })");
+
+        thenOutputIs("custom1");
+    }
+
+    @Test
+    void functionTypeParam_nullable() {
+        givenTag("named", """
+                @param f: ((Int) -> String)? = null
+                ${f?.invoke(1)}\
+                """);
+        givenTemplate("@template.tag.named()");
+
+        thenOutputIs("");
+    }
+
+    @Test
+    void functionTypeParam_withReceiver() {
+        givenTag("named", """
+                @param f: Int.() -> String
+                ${5.f()}\
+                """);
+        givenTemplate("@template.tag.named(f = { toString() })");
+
+        thenOutputIs("5");
+    }
+
+    @Test
+    void functionTypeParam_followedByParam() {
+        givenTag("named", """
+                @param f: (Int) -> String
+                @param x: Int
+                ${f(x)}\
+                """);
+        givenTemplate("@template.tag.named(f = { it.toString() }, x = 7)");
+
+        thenOutputIs("7");
+    }
+
+    @Test
+    void paramDefaultValueStartingWithParenthesis() {
+        givenRawTemplate("@param x: Int = (1 + 2) * 2\n${x}");
+
+        StringOutput output = new StringOutput();
+        templateEngine.render(templateName, TemplateUtils.toMap(), output);
+
+        assertThat(output.toString()).isEqualTo("6");
+    }
+
+    @Test
     void nullableParamsShouldNotHaveDoubleQuestionMarks() throws IOException {
         givenRawTemplate("@param age: Int? = 10\nYour age is ${age}");
 

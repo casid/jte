@@ -23,13 +23,21 @@ public final class KotlinParamInfo {
         for (int i = varargs ? 7 : 0; i < parameterString.length(); ++i) {
             char character = parameterString.charAt(i);
 
-            if (character == '<') {
+            if (character == '<' || character == '(') {
                 ++genericDepth;
-            } else if (character == '>') {
+            } else if (character == ')' || (character == '>' && !isArrow(parameterString, i))) {
                 --genericDepth;
             }
 
             if (genericDepth > 0) {
+                if (character == '(' && genericDepth == 1) {
+                    // A function type or default value may start with a parenthesis.
+                    if (nameEndIndex != -1 && typeStartIndex == -1) {
+                        typeStartIndex = i;
+                    } else if (typeEndIndex != -1 && defaultValueStartIndex == -1) {
+                        defaultValueStartIndex = i;
+                    }
+                }
                 continue;
             }
 
@@ -46,6 +54,9 @@ public final class KotlinParamInfo {
                     typeStartIndex = i;
                 }
             } else if (typeEndIndex == -1) {
+                if (Character.isWhitespace(character) && isInsideFunctionType(parameterString, i)) {
+                    continue;
+                }
                 if ((Character.isWhitespace(character)) || character == '=') {
                     typeEndIndex = i;
                 } else if (i == parameterString.length() - 1) {
@@ -82,5 +93,26 @@ public final class KotlinParamInfo {
         }
 
         return new ParamInfo(type, name, defaultValue, varargs, templateLine);
+    }
+
+    private static boolean isArrow(String s, int index) {
+        return index > 0 && s.charAt(index - 1) == '-';
+    }
+
+    // Whitespace right before or right after "->" does not end a function type.
+    private static boolean isInsideFunctionType(String s, int whitespaceIndex) {
+        int before = whitespaceIndex - 1;
+        while (before >= 0 && Character.isWhitespace(s.charAt(before))) {
+            --before;
+        }
+        if (before >= 1 && s.charAt(before) == '>' && s.charAt(before - 1) == '-') {
+            return true;
+        }
+
+        int after = whitespaceIndex + 1;
+        while (after < s.length() && Character.isWhitespace(s.charAt(after))) {
+            ++after;
+        }
+        return s.startsWith("->", after);
     }
 }

@@ -1,9 +1,19 @@
-name: "Validate External Links"
+name: "Validate Links"
 
-on: [push, pull_request]
+# External links are outside the project's control (e.g. 429s from Sonatype), so
+# pull requests only check internal links and anchors against a local docs build
+# (offline mode, no network access). The full external check runs on pushes to
+# main, weekly, and on demand.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 jobs:
-  validate-external-links:
+  validate-links:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -24,11 +34,19 @@ jobs:
         # so links to pages/anchors added in this commit can be remapped below
         # instead of being checked against the still-unpublished live site.
         run: mkdocs build --site-dir _site
+      - name: Select link checker mode
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "LYCHEE_MODE=--offline" >> "$GITHUB_ENV"
+          else
+            echo "LYCHEE_MODE=--max-retries 5 --retry-wait-time 10 --accept 100..=103,200..=299,429" >> "$GITHUB_ENV"
+          fi
       - name: Link Checker
         uses: lycheeverse/lychee-action@v2
         with:
           args: '**/*.java **/*.md **/*.xml **/*.html **/*.yml
             --verbose --no-progress
+            ${{ env.LYCHEE_MODE }}
             --exclude-path _site
             --exclude localhost
             --exclude "github\.com/casid/jte/blob"

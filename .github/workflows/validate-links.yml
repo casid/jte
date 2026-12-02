@@ -1,6 +1,16 @@
 name: "Validate External Links"
 
-on: [push, pull_request]
+# External links are outside the project's control (e.g. 429s from Sonatype), so
+# pull requests only check internal links and anchors against a local docs build
+# (offline mode, no network access). The full external check runs on pushes to
+# main, weekly, and on demand.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 jobs:
   validate-external-links:
@@ -29,6 +39,7 @@ jobs:
         with:
           args: '**/*.java **/*.md **/*.xml **/*.html **/*.yml
             --verbose --no-progress
+            ${{ github.event_name == 'pull_request' && '--offline' || '--max-retries 5 --retry-wait-time 10 --accept 100..=103,200..=299,429' }}
             --exclude-path _site
             --exclude localhost
             --exclude "github\.com/casid/jte/blob"

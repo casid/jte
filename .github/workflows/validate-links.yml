@@ -34,12 +34,19 @@ jobs:
         # so links to pages/anchors added in this commit can be remapped below
         # instead of being checked against the still-unpublished live site.
         run: mkdocs build --site-dir _site
+      - name: Select link checker mode
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "LYCHEE_MODE=--offline" >> "$GITHUB_ENV"
+          else
+            echo "LYCHEE_MODE=--max-retries 5 --retry-wait-time 10 --accept 100..=103,200..=299,429" >> "$GITHUB_ENV"
+          fi
       - name: Link Checker
         uses: lycheeverse/lychee-action@v2
         with:
           args: '**/*.java **/*.md **/*.xml **/*.html **/*.yml
             --verbose --no-progress
-            ${{ github.event_name == 'pull_request' && '--offline' || '--max-retries 5 --retry-wait-time 10 --accept 100..=103,200..=299,429' }}
+            ${{ env.LYCHEE_MODE }}
             --exclude-path _site
             --exclude localhost
             --exclude "github\.com/casid/jte/blob"

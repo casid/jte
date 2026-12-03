@@ -24,7 +24,7 @@ public class ReactiveJteView extends AbstractUrlBasedView {
 
     @Override
     public boolean checkResourceExists(Locale locale) {
-        return templateEngine.hasTemplate(this.getUrl());
+        return templateEngine.hasTemplate(templateName());
     }
 
     @Override
@@ -33,7 +33,7 @@ public class ReactiveJteView extends AbstractUrlBasedView {
 
         return exchange.getResponse().writeWith(Mono
                 .fromCallable(() -> {
-                    String url = this.getUrl();
+                    String url = templateName();
                     Utf8ByteOutput output = new Utf8ByteOutput();
                     templateEngine.render(url, renderAttributes, output);
 
@@ -52,4 +52,12 @@ public class ReactiveJteView extends AbstractUrlBasedView {
 
     }
 
+    /**
+     * Spring view names may start with a slash, for instance {@code return "/greeting"}.
+     * jte template names are relative to the template root, so the leading slash is dropped.
+     */
+    private String templateName() {
+        String url = this.getUrl();
+        return url != null && url.startsWith("/") ? url.substring(1) : url;
+    }
 }

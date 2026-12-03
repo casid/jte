@@ -984,6 +984,30 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void functionTypeParam_irregularWhitespaceAroundArrow() {
+        givenTag("named", """
+                @param a: (Int)  ->  String
+                @param b: (Int)-> String
+                @param c: (Int) ->String
+                @param d: (Int) -> (String)
+                ${a(1)}${b(2)}${c(3)}${d(4)}\
+                """);
+        givenTemplate("@template.tag.named(a = { it.toString() }, b = { it.toString() }, c = { it.toString() }, d = { it.toString() })");
+
+        thenOutputIs("1234");
+    }
+
+    @Test
+    void paramDefaultValueWithMultipleParentheses() {
+        givenRawTemplate("@param x: Int = (1 + 2) * (3 + 4)\n${x}");
+
+        StringOutput output = new StringOutput();
+        templateEngine.render(templateName, TemplateUtils.toMap(), output);
+
+        assertThat(output.toString()).isEqualTo("21");
+    }
+
+    @Test
     void paramDefaultValueStartingWithParenthesis() {
         givenRawTemplate("@param x: Int = (1 + 2) * 2\n${x}");
 

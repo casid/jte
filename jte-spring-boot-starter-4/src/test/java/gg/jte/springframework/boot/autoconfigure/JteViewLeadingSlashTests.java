@@ -74,4 +74,12 @@ class JteViewLeadingSlashTests {
 
         assertThat(view.checkResourceExists(Locale.ROOT)).isTrue();
     }
+
+    @Test
+    void servletViewStripsOnlyOneLeadingSlash() {
+        JteView view = new JteView(templateEngine);
+        view.setUrl("//hello.jte");
+
+        assertThat(view.checkResource(Locale.ROOT)).isFalse();
+    }
 }

@@ -13,7 +13,18 @@ files are only needed for Kotlin based templates.
 
 This dependency is a compile time dependency to avoid including the Kotlin compiler in the resulting build.
 
-`jte-kotlin` {{ latest-git-tag }} uses Kotlin compiler 2.4.x and requires your project to use Kotlin 2.3.0 or newer. Older Kotlin versions fail to compile with "Module was compiled with an incompatible version of Kotlin".
+!!! warning "Kotlin version requirement"
+
+    Since jte 3.3.0, `jte-kotlin` uses Kotlin compiler 2.4.x and requires your project to use Kotlin 2.3.0 or newer.
+
+    With an older Kotlin version, compilation fails with many errors like the following (example from Kotlin 2.2.20; the
+    expected version matches your project's Kotlin version):
+
+    ```
+    e: file:///.../kotlin-compiler-embeddable-2.4.21.jar!/META-INF/org.jetbrains.kotlin_backend.kotlin_module Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 2.4.0, expected version is 2.2.0.
+    ```
+
+    To fix this, upgrade your project to Kotlin 2.3.0 or newer.
 
 === "Maven"
 

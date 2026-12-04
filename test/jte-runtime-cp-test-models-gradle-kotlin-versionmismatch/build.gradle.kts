@@ -1,3 +1,6 @@
+// Lowest supported Kotlin version: one minor version below the Kotlin compiler used by jte-kotlin.
+// The build must succeed. Keep in sync with jte-runtime-cp-test-models-gradle-kotlin-unsupported
+// and the minimum Kotlin version in docs/kotlin.md.
 plugins {
     id("org.jetbrains.kotlin.jvm") version "2.3.21"
     id("gg.jte.gradle") version("3.3.0-SNAPSHOT")

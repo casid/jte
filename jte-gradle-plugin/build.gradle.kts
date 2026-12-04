@@ -10,15 +10,15 @@ repositories {
 }
 
 dependencies {
-    implementation("gg.jte:jte:3.2.6-SNAPSHOT")
-    implementation("gg.jte:jte-kotlin:3.2.6-SNAPSHOT") {
+    implementation("gg.jte:jte:3.3.0-SNAPSHOT")
+    implementation("gg.jte:jte-kotlin:3.3.0-SNAPSHOT") {
         exclude(group = "org.jetbrains.kotlin", module = "kotlin-compiler-embeddable")
     }
     compileOnly("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.21")
 }
 
 group = "gg.jte"
-version = "3.2.6-SNAPSHOT"
+version = "3.3.0-SNAPSHOT"
 
 tasks.withType<JavaCompile> {
     sourceCompatibility = "17"

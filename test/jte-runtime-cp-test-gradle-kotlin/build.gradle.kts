@@ -3,7 +3,7 @@ import java.nio.file.Paths
 
 plugins {
     kotlin("jvm") version "2.4.21"
-    id("gg.jte.gradle") version("3.2.6-SNAPSHOT")
+    id("gg.jte.gradle") version("3.3.0-SNAPSHOT")
 }
 
 repositories {
@@ -14,7 +14,7 @@ repositories {
 dependencies {
     implementation(kotlin("stdlib-jdk8"))
     implementation("org.junit.jupiter:junit-jupiter:5.4.2")
-    implementation("gg.jte:jte-runtime:3.2.6-SNAPSHOT")
+    implementation("gg.jte:jte-runtime:3.3.0-SNAPSHOT")
 }
 
 tasks.test {

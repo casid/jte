@@ -1,5 +1,6 @@
 package gg.jte.gradle;
 
+import org.gradle.api.Project;
 import org.gradle.api.file.ConfigurableFileCollection;
 import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.Property;
@@ -14,6 +15,7 @@ import org.gradle.workers.WorkerExecutor;
 import javax.inject.Inject;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 
 public abstract class GenerateJteTask extends JteTaskBase {
     private final WorkerExecutor workerExecutor;
@@ -23,7 +25,11 @@ public abstract class GenerateJteTask extends JteTaskBase {
         super(JteStage.GENERATE, objectFactory);
         this.workerExecutor = workerExecutor;
         getOutputs().cacheIf(task -> true); // Enable caching based on outputs
-        getProjectNamespace().convention(getProject().getGroup() + "/" + getProject().getName());
+        Project project = getProject();
+        getProjectNamespace().convention(project.provider(() -> {
+            String group = Objects.toString(project.getGroup(), "");
+            return group.isEmpty() ? project.getName() : group + "/" + project.getName();
+        }));
     }
 
     @Input

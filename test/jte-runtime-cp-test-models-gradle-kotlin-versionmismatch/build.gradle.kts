@@ -19,6 +19,7 @@ tasks.withType<Test> {
 
 dependencies {
     implementation("gg.jte:jte-runtime:3.3.0-SNAPSHOT")
+    implementation("gg.jte:jte-models-runtime:3.3.0-SNAPSHOT")
     implementation("gg.jte:jte-kotlin:3.3.0-SNAPSHOT")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.3.21")
 

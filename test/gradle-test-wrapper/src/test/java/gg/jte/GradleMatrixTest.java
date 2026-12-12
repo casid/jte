@@ -120,6 +120,29 @@ public class GradleMatrixTest {
         ));
     }
 
+    public static Stream<String> checkProjectNamespaceIncludesGroup() {
+        return GRADLE_VERSIONS.stream();
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    public void checkProjectNamespaceIncludesGroup(String gradleVersion) throws IOException {
+        Path projectDir = Paths.get("../jte-runtime-cp-test-gradle-convention");
+        deleteDir(projectDir.resolve("build"));
+        deleteDir(projectDir.resolve(".gradle/configuration-cache"));
+
+        BuildResult result = runner(projectDir, gradleVersion, ":generateJte").build();
+
+        BuildTask task = result.task(":generateJte");
+        Assertions.assertNotNull(task, "Build result must have a task :generateJte");
+        Assertions.assertEquals(TaskOutcome.SUCCESS, task.getOutcome());
+
+        Path expectedDir = projectDir.resolve("build/generated-resources/jte/META-INF/native-image/jte-generated/gg.jte.testgroup/jte-runtime-cp-test-gradle-convention");
+        Assertions.assertTrue(Files.exists(expectedDir.resolve("native-image.properties")), "Expected native-image.properties in " + expectedDir);
+        Assertions.assertTrue(Files.exists(expectedDir.resolve("reflection-config.json")), "Expected reflection-config.json in " + expectedDir);
+        Assertions.assertTrue(Files.exists(expectedDir.resolve("resource-config.json")), "Expected resource-config.json in " + expectedDir);
+    }
+
     private GradleRunner runner(Path projectDir, String gradleVersion, String ... extraArgs) {
         List<String> arguments = new ArrayList<>(Arrays.asList(extraArgs));
         arguments.addAll(

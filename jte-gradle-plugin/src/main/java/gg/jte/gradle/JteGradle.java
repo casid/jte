@@ -9,6 +9,8 @@ import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
 
+import java.util.Objects;
+
 public class JteGradle implements Plugin<Project> {
 
     @Override
@@ -64,7 +66,10 @@ public class JteGradle implements Plugin<Project> {
         project.getDependencies().add(configurationName, "org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.20");
 
         extension.getCompilePath().setFrom(main.getRuntimeClasspath(), kotlinCompiler);
-        extension.getProjectNamespace().convention(project.getGroup() + "/" + project.getName());
+        extension.getProjectNamespace().convention(project.provider(() -> {
+            String group = Objects.toString(project.getGroup(), "");
+            return group.isEmpty() ? project.getName() : group + "/" + project.getName();
+        }));
     }
 
     private void configureTask(Project project, String taskName, Action<Task> action) {

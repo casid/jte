@@ -204,6 +204,8 @@ public class KotlinCodeGenerator implements CodeGenerator {
     private String asNullableType(String type) {
         if (type.endsWith("?")) {
             return type;
+        } else if (type.contains("->")) {
+            return "(" + type + ")?";
         } else {
             return type + "?";
         }

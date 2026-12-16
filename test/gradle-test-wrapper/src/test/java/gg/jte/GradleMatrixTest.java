@@ -44,10 +44,17 @@ public class GradleMatrixTest {
 
     public static final String TASK_NAME = ":check";
 
+    /**
+     * Project using a Kotlin version below the minimum supported by jte-kotlin. Its build is expected to fail, so it is
+     * excluded from {@link #runGradleBuild(Path, String)} and checked by {@link #failOnUnsupportedKotlinVersion(Path, String)}.
+     */
+    public static final String UNSUPPORTED_KOTLIN_PROJECT = "jte-runtime-cp-test-models-gradle-kotlin-unsupported";
+
     public static Stream<Arguments> runGradleBuild() throws IOException {
         return Files.find(Paths.get(".."), 2, (p, attr) -> p.getFileName().toString().startsWith("settings.gradle"))
                 .map(Path::getParent)
                 .filter(p -> p.getFileName().toString().startsWith("jte-runtime") || p.getFileName().toString().startsWith("kte-runtime"))
+                .filter(p -> !p.getFileName().toString().equals(UNSUPPORTED_KOTLIN_PROJECT))
                 .flatMap(p -> GRADLE_VERSIONS.stream().map(v -> Arguments.arguments(p, v)));
     }
 
@@ -70,6 +77,34 @@ public class GradleMatrixTest {
             TaskOutcome.FAILED,
             task.getOutcome(),
             String.format("Build failed in %s with Gradle Version %s", projectDir, gradleVersion)
+        );
+    }
+
+    public static Stream<Arguments> failOnUnsupportedKotlinVersion() {
+        return GRADLE_VERSIONS.stream().map(v -> Arguments.arguments(Paths.get("..", UNSUPPORTED_KOTLIN_PROJECT), v));
+    }
+
+    /**
+     * Guards the minimum Kotlin version documented in docs/kotlin.md: a project on a Kotlin version below that minimum
+     * must fail to compile with the incompatible-metadata error, not succeed or fail for some other reason.
+     */
+    @ParameterizedTest
+    @MethodSource
+    public void failOnUnsupportedKotlinVersion(Path projectDir, String gradleVersion) throws IOException {
+        deleteDir(projectDir.resolve(".gradle/configuration-cache"));
+
+        BuildResult result = runner(projectDir, gradleVersion, TASK_NAME).buildAndFail();
+
+        BuildTask compileKotlin = result.task(":compileKotlin");
+        Assertions.assertNotNull(compileKotlin, "Build result must have a task :compileKotlin. Build output: \n" + result.getOutput());
+        Assertions.assertEquals(
+            TaskOutcome.FAILED,
+            compileKotlin.getOutcome(),
+            String.format("Expected :compileKotlin to fail in %s with Gradle Version %s", projectDir, gradleVersion)
+        );
+        Assertions.assertTrue(
+            result.getOutput().contains("Module was compiled with an incompatible version of Kotlin."),
+            "Expected the incompatible Kotlin metadata error. Build output: \n" + result.getOutput()
         );
     }
 

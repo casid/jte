@@ -51,6 +51,29 @@ public String view(Model model, HttpServletResponse response) {
 
 You can use it with Spring WebMVC as well as with Spring WebFlux.
 
+### Error pages
+
+With Spring WebMVC, the starter resolves error pages from jte templates, following the convention of Spring Boot. For an error with the status `404`, the first of these templates that exists is rendered:
+
+1. `error/404.jte`
+2. `error/4xx.jte` (`error/5xx.jte` for server errors)
+
+The response keeps the status of the error. The model contains the error attributes of Spring Boot, for example `status`, `error` and `path`, so you can declare them as parameters:
+
+```html title="src/main/jte/error/404.jte" linenums="1"
+@param int status
+@param String path
+
+<h1>Error ${status}</h1>
+<p>Nothing found at ${path}</p>
+```
+
+If there is no matching template, Spring Boot looks for a static error page (for example `error/404.html` in `static`), as it does without jte.
+
+!!! info
+
+    The file suffix and the template location are the ones of the [configuration](#configuration). Error pages are not resolved from jte templates with Spring WebFlux. If you define your own `ErrorViewResolver` bean, the starter does not register its resolver.
+
 ## Configuration 
 
 By default, the template files are expected in `src/main/jte`, You can also set the templateSuffix of your jte templates

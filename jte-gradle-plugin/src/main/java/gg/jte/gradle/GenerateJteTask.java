@@ -23,7 +23,7 @@ public abstract class GenerateJteTask extends JteTaskBase {
         super(JteStage.GENERATE, objectFactory);
         this.workerExecutor = workerExecutor;
         getOutputs().cacheIf(task -> true); // Enable caching based on outputs
-        getProjectNamespace().convention(getProject().getGroup() + "/" + getProject().getName());
+        getProjectNamespace().convention(ProjectNamespace.convention(getProject()));
     }
 
     @Input

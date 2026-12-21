@@ -155,6 +155,38 @@ public class GradleMatrixTest {
         ));
     }
 
+    public static Stream<Arguments> checkProjectNamespace() {
+        return GRADLE_VERSIONS.stream().flatMap(v -> Stream.of(
+                Arguments.arguments(null, "gg.jte.testgroup/jte-runtime-cp-test-gradle-convention", v),
+                Arguments.arguments("", "jte-runtime-cp-test-gradle-convention", v)
+        ));
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    public void checkProjectNamespace(String groupOverride, String expectedNamespace, String gradleVersion) throws IOException {
+        Path projectDir = Paths.get("../jte-runtime-cp-test-gradle-convention");
+        deleteDir(projectDir.resolve("build"));
+        deleteDir(projectDir.resolve(".gradle/configuration-cache"));
+
+        List<String> args = new ArrayList<>();
+        if (groupOverride != null) {
+            args.add("-PtestGroup=" + groupOverride);
+        }
+        args.add(":generateJte");
+        BuildResult result = runner(projectDir, gradleVersion, args.toArray(new String[0])).build();
+
+        BuildTask task = result.task(":generateJte");
+        Assertions.assertNotNull(task, "Build result must have a task :generateJte");
+        Assertions.assertEquals(TaskOutcome.SUCCESS, task.getOutcome());
+
+        Path nativeImageDir = projectDir.resolve("build/generated-resources/jte/META-INF/native-image/jte-generated");
+        Path expectedDir = nativeImageDir.resolve(expectedNamespace);
+        Assertions.assertTrue(Files.exists(expectedDir.resolve("native-image.properties")), "Expected native-image.properties in " + expectedDir);
+        Assertions.assertTrue(Files.exists(expectedDir.resolve("reflection-config.json")), "Expected reflection-config.json in " + expectedDir);
+        Assertions.assertTrue(Files.exists(expectedDir.resolve("resource-config.json")), "Expected resource-config.json in " + expectedDir);
+    }
+
     private GradleRunner runner(Path projectDir, String gradleVersion, String ... extraArgs) {
         List<String> arguments = new ArrayList<>(Arrays.asList(extraArgs));
         arguments.addAll(

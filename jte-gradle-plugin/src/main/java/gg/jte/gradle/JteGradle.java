@@ -64,7 +64,7 @@ public class JteGradle implements Plugin<Project> {
         project.getDependencies().add(configurationName, "org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.21");
 
         extension.getCompilePath().setFrom(main.getRuntimeClasspath(), kotlinCompiler);
-        extension.getProjectNamespace().convention(project.getGroup() + "/" + project.getName());
+        extension.getProjectNamespace().convention(ProjectNamespace.convention(project));
     }
 
     private void configureTask(Project project, String taskName, Action<Task> action) {

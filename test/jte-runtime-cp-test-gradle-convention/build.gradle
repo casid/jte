@@ -11,7 +11,7 @@ repositories {
     mavenLocal()
 }
 
-group = 'gg.jte.testgroup'
+group = providers.gradleProperty('testGroup').getOrElse('gg.jte.testgroup')
 
 test {
     useJUnitPlatform()

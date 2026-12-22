@@ -658,6 +658,40 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void templateWithParam_comparison() {
+        givenTemplate("named.jte", """
+                @param boolean one
+                @param boolean two
+                @param boolean three
+                @param boolean four
+                ${one}, ${two}, ${three}, ${four}""");
+        givenTemplate("@template.named(1 == 2, 1 != 2, 1<=2, 1 >= 2)");
+        thenOutputIs("false, true, true, false");
+    }
+
+    @Test
+    void templateWithParam_comparisonWithoutSpaces() {
+        givenTemplate("named.jte", """
+                @param boolean one
+                @param boolean two
+                @param boolean three
+                @param boolean four
+                ${one}, ${two}, ${three}, ${four}""");
+        givenTemplate("@template.named(1==2,1!=2,1<=2,1>=2)");
+        thenOutputIs("false, true, true, false");
+    }
+
+    @Test
+    void templateWithNamedParam_afterComparison() {
+        givenTemplate("named.jte", """
+                @param boolean one
+                @param boolean two
+                ${one}, ${two}""");
+        givenTemplate("@template.named(1 == 2, two = 1 != 2)");
+        thenOutputIs("false, true");
+    }
+
+    @Test
     void templateWithDefaultParam() {
         givenTemplate("named.jte", """
                 @param int one = 1

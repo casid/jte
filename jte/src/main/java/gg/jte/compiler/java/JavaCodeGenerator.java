@@ -658,6 +658,9 @@ public class JavaCodeGenerator implements CodeGenerator {
                         break;
                     }
                     if (character == '=') {
+                        if (isComparison(param, i)) {
+                            break;
+                        }
                         nameEndIndex = i;
                     }
                 } else if (dataStartIndex == -1) {
@@ -674,6 +677,13 @@ public class JavaCodeGenerator implements CodeGenerator {
                 name = null;
                 data = param;
             }
+        }
+
+        // A parameter name ends with a single '='. The '=' of ==, !=, <= and >= belongs to an unnamed parameter.
+        private static boolean isComparison(String param, int index) {
+            char previous = index > 0 ? param.charAt(index - 1) : ' ';
+            char next = index + 1 < param.length() ? param.charAt(index + 1) : ' ';
+            return next == '=' || previous == '!' || previous == '<' || previous == '>';
         }
     }
 

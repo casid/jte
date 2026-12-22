@@ -38,6 +38,9 @@ public class JteGradle implements Plugin<Project> {
         generateJteTask.configure(t -> {
             t.getClasspath().from(additionalClasspath);
             t.wireExtension(extension, project.getLayout().getBuildDirectory().dir("generated-sources/jte").map(d -> d.getAsFile().toPath()));
+            // Not a default of the extension, as precompileJte must write binary content next to the classes
+            t.getTargetResourceDirectory().set(extension.getTargetResourceDirectory()
+                    .orElse(project.getLayout().getBuildDirectory().dir("generated-resources/jte").map(d -> d.getAsFile().toPath())));
             if (t.getConfiguredStage().isPresent() && t.getConfiguredStage().get() == JteStage.GENERATE) {
                 main.getJava().srcDir(t.getTargetDirectory());
                 main.getResources().srcDir(t.getTargetResourceDirectory());
@@ -56,7 +59,6 @@ public class JteGradle implements Plugin<Project> {
         extension.getContentType().convention(ContentType.Html);
         extension.getBinaryStaticContent().convention(false);
         extension.getPackageName().convention(Constants.PACKAGE_NAME_PRECOMPILED);
-        extension.getTargetResourceDirectory().convention(project.getLayout().getBuildDirectory().dir("generated-resources/jte").map(d -> d.getAsFile().toPath()));
 
         // Create configuration to include Kotlin Compiler isolated from user Kotlin version
         String configurationName = "jteKotlinCompiler";

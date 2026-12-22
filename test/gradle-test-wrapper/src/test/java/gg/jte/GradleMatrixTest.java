@@ -120,13 +120,15 @@ public class GradleMatrixTest {
         // Start the test with a clean slate. This ensures that the task outcome
         // won't be something as `TaskOutcome.UP_TO_DATE`.
         deleteDir(projectDir.resolve("build"));
+        deleteDir(projectDir.resolve("jte-classes"));
 
         // First run to populate the cache
         runner(projectDir, gradleVersion, "--build-cache", TASK_NAME).build();
 
-        // Delete the build directory so that the next run uses
+        // Delete the build directory and the precompiled classes so that the next run
         // will need to use the build cache.
         deleteDir(projectDir.resolve("build"));
+        deleteDir(projectDir.resolve("jte-classes"));
 
         // The second run must use the build cache.
         BuildResult result = runner(projectDir, gradleVersion, "--build-cache", TASK_NAME).build();

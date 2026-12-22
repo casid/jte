@@ -10,6 +10,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -1752,6 +1754,19 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void localization_number() {
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.TemplateEngine_HtmlOutputEscapingTest.MyLocalizer localizer
+                @param java.math.BigDecimal price
+                @param java.math.BigInteger count
+                <span alt="${localizer.localize("number", price, count)}">${localizer.localize("number", price, count)}</span>""");
+
+        templateEngine.render("template.jte", TemplateUtils.toMap("localizer", localizer, "price", new BigDecimal("9.99"), "count", BigInteger.TEN), output);
+
+        assertThat(output.toString()).isEqualTo("<span alt=\"Price: 9.99, count: 10\">Price: 9.99, count: 10</span>");
+    }
+
+    @Test
     void localization_unsupportedType() {
         codeResolver.givenCode("template.jte", """
                 @param gg.jte.TemplateEngine_HtmlOutputEscapingTest.MyLocalizer localizer
@@ -1986,6 +2001,7 @@ public class TemplateEngine_HtmlOutputEscapingTest {
                 "bad-pattern", "Hello {foo}",
                 "all-primitives", "boolean: {0}, byte: {1}, short: {2}, int: {3}, long: {4}, float: {5}, double: {6}, char: {7}",
                 "enum", "Content type is: {0}",
+                "number", "Price: {0}, count: {1}",
                 "quotes", "This is a key with \"quotes\"",
                 "quotes-params", "This is a key with \"quotes\" and params <i>\"{0}\"</i>, <b>\"{1}\"</b>, \"{2}\"...",
                 "empty", "",

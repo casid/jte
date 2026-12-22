@@ -78,6 +78,8 @@ public interface LocalizationSupport {
                     output.writeUserContent(double1);
                 } else if (param instanceof Character character) {
                     output.writeUserContent(character);
+                } else if (param instanceof Number number) {
+                    output.writeUserContent(number);
                 }
             }
         };

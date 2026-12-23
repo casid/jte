@@ -7,8 +7,14 @@ import gg.jte.html.HtmlPolicyException;
 import gg.jte.runtime.StringUtils;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class TemplateParser {
+    // A slash inside of a character class like [/] does not end the regular expression.
+    private static final Pattern JS_REGULAR_EXPRESSION = Pattern.compile("/(?![/*])(?:[^/\\\\\\[\r\n]|\\\\.|\\[(?:[^\\]\\\\\r\n]|\\\\.)*+])++/");
+    private static final Set<String> JS_KEYWORDS_BEFORE_VALUE = Set.of("return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "do", "yield", "await");
+
     private final String templateCode;
     private final TemplateType type;
     private final TemplateParserVisitor visitor;
@@ -40,7 +46,6 @@ public final class TemplateParser {
     private int lastTrimmedIndex = -1;
     private int htmlCommentLineEnd = -1;
 
-    private char previousChar;
     private char currentChar;
 
     public TemplateParser(String templateCode, TemplateType type, TemplateParserVisitor visitor, TemplateConfig config) {
@@ -102,7 +107,6 @@ public final class TemplateParser {
         depth = startingDepth;
 
         for (i = startIndex; i < endIndex; ++i) {
-            previousChar = currentChar;
             currentChar = templateCode.charAt(i);
 
             if (!currentMode.isComment() && regionMatches("@import") && isParamOrImportAllowed()) {
@@ -701,7 +705,7 @@ public final class TemplateParser {
             return false;
         }
 
-        return currentHtmlTag.isScript && !currentHtmlTag.isInStringLiteral() && !currentHtmlTag.isInAttribute();
+        return currentHtmlTag.isScript && !currentHtmlTag.isInStringLiteral() && i > currentHtmlTag.regularExpressionEndIndex && !currentHtmlTag.isInAttribute();
     }
 
     private void interceptHtmlTags() {
@@ -802,9 +806,13 @@ public final class TemplateParser {
                 } else {
                     outputPrevented = false;
                 }
-            } else if (currentHtmlTag.isStyle || currentHtmlTag.isScript) {
+            } else if (currentHtmlTag.attributesProcessed && i > currentHtmlTag.regularExpressionEndIndex && (currentHtmlTag.isStyle || currentHtmlTag.isScript)) {
                 handleStringLiterals('\'');
                 handleStringLiterals('"');
+                if (currentHtmlTag.isScript) {
+                    handleStringLiterals('`');
+                    handleRegularExpression();
+                }
             }
         }
     }
@@ -813,10 +821,41 @@ public final class TemplateParser {
         if (currentChar == quote && (currentHtmlTag.stringLiteralQuote == 0 || currentHtmlTag.stringLiteralQuote == quote)) {
             if (currentHtmlTag.stringLiteralQuote == 0) {
                 currentHtmlTag.stringLiteralQuote = currentChar;
-            } else if (previousChar != '\\') {
+            } else if (countBefore('\\') % 2 == 0) {
                 currentHtmlTag.stringLiteralQuote = 0;
             }
         }
+    }
+
+    private void handleRegularExpression() {
+        if (currentChar != '/' || currentHtmlTag.isInStringLiteral() || !isRegularExpressionAllowed()) {
+            return;
+        }
+
+        Matcher matcher = JS_REGULAR_EXPRESSION.matcher(templateCode).region(i, endIndex);
+        if (matcher.lookingAt()) {
+            currentHtmlTag.regularExpressionEndIndex = matcher.end() - 1;
+        }
+    }
+
+    /**
+     * A slash in JavaScript is a division after a value, and the start of a regular expression after an operator or a keyword.
+     */
+    private boolean isRegularExpressionAllowed() {
+        int j = i - 1;
+        while (j > startIndex && Character.isWhitespace(templateCode.charAt(j))) {
+            --j;
+        }
+
+        if (j < startIndex || "(,=:[!&|?{;>".indexOf(templateCode.charAt(j)) != -1) {
+            return true;
+        }
+
+        int wordEndIndex = j + 1;
+        while (j >= startIndex && Character.isJavaIdentifierPart(templateCode.charAt(j))) {
+            --j;
+        }
+        return JS_KEYWORDS_BEFORE_VALUE.contains(templateCode.substring(j + 1, wordEndIndex));
     }
 
     private boolean isOpeningHtmlTag() {
@@ -1143,6 +1182,7 @@ public final class TemplateParser {
         public final List<HtmlAttribute> attributes = new ArrayList<>();
         public boolean attributesProcessed;
         public char stringLiteralQuote;
+        public int regularExpressionEndIndex = -1;
 
         public HtmlTag(String name, boolean intercepted, int attributeStartIndex) {
             this.name = name;

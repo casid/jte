@@ -141,7 +141,7 @@ The default phase for this goal is `generate-sources`, and it accepts the follow
 | `htmlCommentsPreserved`   | If HTML comments should be preserved in the output                                | `false`                                                        |
 | `binaryStaticContent`     | If to generate a [binary content](binary-rendering.md) resource for each template | `false`                                                        |
 | `packageName`             | The package name, where template classes are generated to                         | [`Constants.PACKAGE_NAME_PRECOMPILED`][constants-package-name] |
-| `targetResourceDirectory` | Directory in which to generate non-java files (resources)                         | None                                                           |
+| `targetResourceDirectory` | Directory in which to generate non-java files (resources)                         | `${project.build.directory}/generated-resources/jte`           |
 | `extensions`              | Extensions this template engine should load                                       | None                                                           |
 
 ### Extensions { #generate-extensions }

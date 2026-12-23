@@ -7,8 +7,13 @@ import gg.jte.html.HtmlPolicyException;
 import gg.jte.runtime.StringUtils;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class TemplateParser {
+    // Either a plain character, a unicode escape, an octal escape or any other escape.
+    private static final Pattern CHARACTER_LITERAL = Pattern.compile("'(?:[^'\\\\\r\n]|\\\\u+[0-9a-fA-F]{4}|\\\\[0-7]{1,3}|\\\\[^u\r\n])'");
+
     private final String templateCode;
     private final TemplateType type;
     private final TemplateParserVisitor visitor;
@@ -190,6 +195,8 @@ public final class TemplateParser {
                     extract(templateCode, lastIndex, i, visitor::onCodeStatement);
                     lastIndex = i + 1;
                 }
+            } else if (currentChar == '\'' && currentMode.isTrackStrings()) {
+                i = getCharacterLiteralEndIndex(i);
             } else if (currentChar == '"' && currentMode.isTrackStrings()) {
                 push(Mode.JavaCodeString);
             } else if (currentChar == '"' && currentMode == Mode.JavaCodeString && (countBefore('\\') % 2 == 0)) {
@@ -377,6 +384,15 @@ public final class TemplateParser {
             }
         }
         return count;
+    }
+
+    /**
+     * Finds the end of a character literal, so that the quote in '"' does not start a string and the brace in '}' does not close a block.
+     * Any other single quote, for instance in a comment, is left alone.
+     */
+    private int getCharacterLiteralEndIndex(int index) {
+        Matcher matcher = CHARACTER_LITERAL.matcher(templateCode).region(index, endIndex);
+        return matcher.lookingAt() ? matcher.end() - 1 : index;
     }
 
     private char nextChar() {
@@ -925,6 +941,8 @@ public final class TemplateParser {
             } else if (closingOutputIndex == -1) {
                 if (c == '}') {
                     closingOutputIndex = j;
+                } else if (c == '\'') {
+                    j = getCharacterLiteralEndIndex(j);
                 }
             } else {
                 return c == quotes;

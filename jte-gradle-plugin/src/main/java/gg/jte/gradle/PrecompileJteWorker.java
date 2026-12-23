@@ -9,8 +9,11 @@ import org.gradle.api.logging.Logging;
 import org.gradle.workers.WorkAction;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -66,7 +69,11 @@ public abstract class PrecompileJteWorker implements WorkAction<PrecompileJtePar
                 List<String> compilePathFiles = params.getCompilePath().getFiles().stream()
                         .map(File::getAbsolutePath)
                         .collect(Collectors.toList());
-                amount = templateEngine.precompileAll(compilePathFiles).size();
+                List<String> sourceFiles = templateEngine.precompileAll(compilePathFiles);
+                if (params.getCopyBinaryContentToTargetDirectory().get()) {
+                    copyBinaryContent(sourceFiles, targetResourceDir, targetDirectory);
+                }
+                amount = sourceFiles.size();
             } catch (Exception e) {
                 logger.error("Failed to precompile templates.", e);
                 throw e;
@@ -79,6 +86,16 @@ public abstract class PrecompileJteWorker implements WorkAction<PrecompileJtePar
             throw new RuntimeException("Failed to execute template precompilation", e);
         } finally {
             Thread.currentThread().setContextClassLoader(originalClassLoader);
+        }
+    }
+
+    private void copyBinaryContent(List<String> sourceFiles, Path from, Path to) throws IOException {
+        for (String sourceFile : sourceFiles) {
+            String binaryFile = sourceFile.substring(0, sourceFile.lastIndexOf('.')) + ".bin";
+            Path source = from.resolve(binaryFile);
+            if (Files.exists(source)) { // Templates without static content have no binary file
+                Files.copy(source, to.resolve(binaryFile), StandardCopyOption.REPLACE_EXISTING);
+            }
         }
     }
 

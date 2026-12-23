@@ -22,13 +22,11 @@ dependencies {
 
 jte {
     precompile()
-    binaryStaticContent = true
 }
 
 jar {
     dependsOn precompileJte
     from fileTree("jte-classes") {
         include "**/*.class"
-        include "**/*.bin"
     }
 }

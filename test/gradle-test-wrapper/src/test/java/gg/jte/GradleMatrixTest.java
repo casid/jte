@@ -109,9 +109,11 @@ public class GradleMatrixTest {
     }
 
     public static Stream<Arguments> checkBuildCache() {
-        return Stream
-                .of(Paths.get("../jte-runtime-cp-test-models-gradle"), Paths.get("../jte-runtime-test-gradle-convention"))
-                .flatMap(p -> GRADLE_VERSIONS.stream().map(v -> Arguments.arguments(p, v)));
+        return Stream.of(
+                Paths.get("../jte-runtime-cp-test-models-gradle"),
+                Paths.get("../jte-runtime-test-gradle-convention"),
+                Paths.get("../jte-runtime-test-gradle-convention-binary")
+        ).flatMap(p -> GRADLE_VERSIONS.stream().map(v -> Arguments.arguments(p, v)));
     }
 
     @ParameterizedTest

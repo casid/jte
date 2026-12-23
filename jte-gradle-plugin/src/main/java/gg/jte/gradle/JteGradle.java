@@ -6,8 +6,11 @@ import org.gradle.api.*;
 import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
+import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
+
+import java.nio.file.Path;
 
 public class JteGradle implements Plugin<Project> {
 
@@ -17,12 +20,14 @@ public class JteGradle implements Plugin<Project> {
         
         SourceSet main = getMainSourceSet(project);
         JteExtension extension = project.getExtensions().create("jte", JteExtension.class, project.getObjects());
-        defaults(project, extension, main);
+        Provider<Path> defaultTargetResourceDirectory = project.getLayout().getBuildDirectory().dir("generated-resources/jte").map(d -> d.getAsFile().toPath());
+        defaults(project, extension, main, defaultTargetResourceDirectory);
 
         TaskProvider<PrecompileJteTask> precompileJteTask = project.getTasks().register("precompileJte", PrecompileJteTask.class);
         precompileJteTask.configure(t -> {
             t.dependsOn("compileJava");
             t.wireExtension(extension, project.provider(() -> project.getLayout().getProjectDirectory().dir("jte-classes").getAsFile().toPath()));
+            t.getDefaultTargetResourceDirectory().set(defaultTargetResourceDirectory);
         });
         project.getTasks().named("test").configure(t -> t.dependsOn(precompileJteTask));
 
@@ -38,9 +43,6 @@ public class JteGradle implements Plugin<Project> {
         generateJteTask.configure(t -> {
             t.getClasspath().from(additionalClasspath);
             t.wireExtension(extension, project.getLayout().getBuildDirectory().dir("generated-sources/jte").map(d -> d.getAsFile().toPath()));
-            // Not a default of the extension, as precompileJte must write binary content next to the classes
-            t.getTargetResourceDirectory().set(extension.getTargetResourceDirectory()
-                    .orElse(project.getLayout().getBuildDirectory().dir("generated-resources/jte").map(d -> d.getAsFile().toPath())));
             if (t.getConfiguredStage().isPresent() && t.getConfiguredStage().get() == JteStage.GENERATE) {
                 main.getJava().srcDir(t.getTargetDirectory());
                 main.getResources().srcDir(t.getTargetResourceDirectory());
@@ -53,12 +55,13 @@ public class JteGradle implements Plugin<Project> {
         return javaPluginExtension.getSourceSets().findByName("main");
     }
 
-    private void defaults(Project project, JteExtension extension, SourceSet main) {
+    private void defaults(Project project, JteExtension extension, SourceSet main, Provider<Path> defaultTargetResourceDirectory) {
         extension.getStage().convention(JteStage.NONE);
         extension.getSourceDirectory().convention(project.getLayout().getProjectDirectory().dir("src/main/jte").getAsFile().toPath()); // TODO can it use sourceset?
         extension.getContentType().convention(ContentType.Html);
         extension.getBinaryStaticContent().convention(false);
         extension.getPackageName().convention(Constants.PACKAGE_NAME_PRECOMPILED);
+        extension.getTargetResourceDirectory().convention(defaultTargetResourceDirectory);
 
         // Create configuration to include Kotlin Compiler isolated from user Kotlin version
         String configurationName = "jteKotlinCompiler";

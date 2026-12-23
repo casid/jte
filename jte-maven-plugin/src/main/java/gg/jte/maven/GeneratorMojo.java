@@ -4,11 +4,13 @@ import gg.jte.ContentType;
 import gg.jte.TemplateEngine;
 import gg.jte.resolve.DirectoryCodeResolver;
 import gg.jte.runtime.Constants;
+import org.apache.maven.model.Resource;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
@@ -75,10 +77,11 @@ public class GeneratorMojo extends AbstractMojo {
     public String packageName = Constants.PACKAGE_NAME_PRECOMPILED;
 
     /**
-     * Directory in which to generate non-java files (resources). Typically, set by plugin rather than end user.
-     * Optional - if null, resources will not be generated
+     * Directory in which to generate non-java files (resources), such as binary content.
+     * It is added to the resources of the project, unless it is part of the build output directory.
+     * Defaults to 'target/generated-resources/jte'.
      */
-    @Parameter
+    @Parameter(defaultValue = "${project.build.directory}/generated-resources/jte")
     public String targetResourceDirectory;
 
     /**
@@ -99,6 +102,7 @@ public class GeneratorMojo extends AbstractMojo {
 
         Path source = Paths.get(sourceDirectory);
         Path target = Paths.get(targetDirectory);
+        Path resourceTarget = Paths.get(targetResourceDirectory);
 
         getLog().info("Generating jte templates found in " + source);
 
@@ -107,9 +111,7 @@ public class GeneratorMojo extends AbstractMojo {
         templateEngine.setHtmlTags(htmlTags);
         templateEngine.setHtmlCommentsPreserved(htmlCommentsPreserved);
         templateEngine.setBinaryStaticContent(binaryStaticContent);
-        if (targetResourceDirectory != null) {
-            templateEngine.setTargetResourceDirectory(Paths.get(targetResourceDirectory));
-        }
+        templateEngine.setTargetResourceDirectory(resourceTarget);
         templateEngine.setProjectNamespace(project.getGroupId() + "/" + project.getArtifactId());
         if (extensions != null) {
             templateEngine.setExtensions(
@@ -134,5 +136,10 @@ public class GeneratorMojo extends AbstractMojo {
         getLog().info("Successfully generated " + amount + " jte file" + (amount == 1 ? "" : "s") + " in " + duration + "s to " + target);
 
         project.addCompileSourceRoot(targetDirectory);
+        if (Files.isDirectory(resourceTarget) && !resourceTarget.startsWith(project.getBuild().getOutputDirectory())) {
+            Resource resource = new Resource();
+            resource.setDirectory(targetResourceDirectory);
+            project.addResource(resource);
+        }
     }
 }

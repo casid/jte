@@ -35,6 +35,17 @@ public abstract class PrecompileJteTask extends JteTaskBase {
     @Optional
     public abstract Property<String[]> getKotlinCompileArgs();
 
+    @Internal
+    protected abstract Property<Path> getDefaultTargetResourceDirectory();
+
+    // Precompiled templates can't load binary content from the default resource directory, so it is copied next to the classes
+    @Input
+    protected boolean isBinaryContentCopiedToTargetDirectory() {
+        return Boolean.TRUE.equals(getBinaryStaticContent().getOrNull())
+                && getDefaultTargetResourceDirectory().isPresent()
+                && getDefaultTargetResourceDirectory().get().equals(getTargetResourceDirectory().getOrNull());
+    }
+
     @InputFiles
     @CompileClasspath
     public ConfigurableFileCollection getCompilePath() {
@@ -67,6 +78,7 @@ public abstract class PrecompileJteTask extends JteTaskBase {
             params.getCompileArgs().set(toListProvider(getCompileArgs()));
             params.getKotlinCompileArgs().set(toListProvider(getKotlinCompileArgs()));
             params.getTargetResourceDirectory().set(getTargetResourceDirectory().flatMap(path -> objectFactory.directoryProperty().fileValue(path.toFile())));
+            params.getCopyBinaryContentToTargetDirectory().set(isBinaryContentCopiedToTargetDirectory());
             params.getCompilePath().from(getCompilePath());
         });
     }

@@ -47,6 +47,9 @@ Will render this HTML:
 
 jte does not render HTML, CSS and JavaScript comments. You can use the natural comment syntax without worrying about leaking information/data to the outside.
 
+!!! note "Regular expressions in JavaScript"
+    jte does not detect regular expression literals in `#!html <script>` blocks. An escaped slash is fine, as in `#!js /^https?:\/\//`. But an unescaped `//` or `/*` in a character class, as in `#!js /[/*]/`, starts a comment, and a single quote or backtick, as in `#!js /'/`, keeps the comments after it in the output. You can wrap such code in `@raw` and `@endraw`, comments in there are rendered.
+
 ## HTML Escaping { #html-escaping }
 
 Output escaping depends on the [`gg.jte.ContentType`](https://www.javadoc.io/doc/gg.jte/jte-runtime/{{ latest-git-tag }}/gg.jte.runtime/gg/jte/ContentType.html) the engine is created with:

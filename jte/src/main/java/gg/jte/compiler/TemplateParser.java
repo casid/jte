@@ -40,7 +40,6 @@ public final class TemplateParser {
     private int lastTrimmedIndex = -1;
     private int htmlCommentLineEnd = -1;
 
-    private char previousChar;
     private char currentChar;
 
     public TemplateParser(String templateCode, TemplateType type, TemplateParserVisitor visitor, TemplateConfig config) {
@@ -102,7 +101,6 @@ public final class TemplateParser {
         depth = startingDepth;
 
         for (i = startIndex; i < endIndex; ++i) {
-            previousChar = currentChar;
             currentChar = templateCode.charAt(i);
 
             if (!currentMode.isComment() && regionMatches("@import") && isParamOrImportAllowed()) {
@@ -701,7 +699,8 @@ public final class TemplateParser {
             return false;
         }
 
-        return currentHtmlTag.isScript && !currentHtmlTag.isInStringLiteral() && !currentHtmlTag.isInAttribute();
+        // An escaped slash belongs to a regular expression like /^https?:\/\//
+        return currentHtmlTag.isScript && !currentHtmlTag.isInStringLiteral() && !currentHtmlTag.isInAttribute() && countBefore('\\') % 2 == 0;
     }
 
     private void interceptHtmlTags() {
@@ -802,9 +801,12 @@ public final class TemplateParser {
                 } else {
                     outputPrevented = false;
                 }
-            } else if (currentHtmlTag.isStyle || currentHtmlTag.isScript) {
+            } else if (currentHtmlTag.attributesProcessed && (currentHtmlTag.isStyle || currentHtmlTag.isScript)) {
                 handleStringLiterals('\'');
                 handleStringLiterals('"');
+                if (currentHtmlTag.isScript) {
+                    handleStringLiterals('`');
+                }
             }
         }
     }
@@ -813,7 +815,7 @@ public final class TemplateParser {
         if (currentChar == quote && (currentHtmlTag.stringLiteralQuote == 0 || currentHtmlTag.stringLiteralQuote == quote)) {
             if (currentHtmlTag.stringLiteralQuote == 0) {
                 currentHtmlTag.stringLiteralQuote = currentChar;
-            } else if (previousChar != '\\') {
+            } else if (countBefore('\\') % 2 == 0) {
                 currentHtmlTag.stringLiteralQuote = 0;
             }
         }

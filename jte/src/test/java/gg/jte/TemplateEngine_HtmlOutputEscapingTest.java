@@ -758,6 +758,114 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void jsComment_templateLiteral() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = `https://example.com/a`; go(x);</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = `https://example.com/a`; go(x);</script>Hello");
+    }
+
+    @Test
+    void jsComment_templateLiteral_output() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>\nconst x = `https://example.com/${hello}`; // secret\ngo(x);</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>\nconst x = `https://example.com/Hello`; \ngo(x);</script>Hello");
+    }
+
+    @Test
+    void jsComment_templateLiteral_blockComment() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = `src/**/*.js`; /* secret */go(x);</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = `src/**/*.js`; go(x);</script>Hello");
+    }
+
+    @Test
+    void jsComment_templateLiteral_quote() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = `it's`; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = `it's`; </script>Hello");
+    }
+
+    @Test
+    void jsComment_templateLiteral_escape() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = `\\`//a`; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = `\\`//a`; </script>Hello");
+    }
+
+    @Test
+    void jsComment_string_escapedBackslash() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = '\\\\'; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = '\\\\'; </script>Hello");
+    }
+
+    @Test
+    void jsComment_regularExpression() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = /^https?:\\/\\//; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = /^https?:\\/\\//; </script>Hello");
+    }
+
+    @Test
+    void jsComment_regularExpression_escapedSlashAndAsterisk() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = /a\\/*b/; /* secret */go(x);</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = /a\\/*b/; go(x);</script>Hello");
+    }
+
+    @Test
+    void jsComment_divisionAfterProperty() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>r = t.of / 2 + '/'; u = 'http://x'; // secret\nx = obj.of / 2; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>r = t.of / 2 + '/'; u = 'http://x'; \nx = obj.of / 2; </script>Hello");
+    }
+
+    @Test
+    void jsComment_division() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>x = a / b; // it's secret\ny = `//` / ${hello.length()} / 2; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>x = a / b; \ny = `//` / 5 / 2; </script>Hello");
+    }
+
+    @Test
+    void jsComment_quotesInComment() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>// it's `secret`\nx = `//`; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>\nx = `//`; </script>Hello");
+    }
+
+    @Test
+    void jsComment_quoteInAttribute() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script data-x=\"it's\">x(); // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script data-x=\"it's\">x(); </script>Hello");
+    }
+
+    @Test
     void jsComment_lineBreaks() {
         codeResolver.givenCode("template.jte", """
                 @param String hello
@@ -858,6 +966,15 @@ public class TemplateEngine_HtmlOutputEscapingTest {
         templateEngine.render("template.jte", "Hello", output);
 
         assertThat(output.toString()).isEqualTo("<style type=\"text/css\">.smog::after { content: 'Let\\'s /*cough*/';}</style>");
+    }
+
+    @Test
+    void cssComment_string_escapedBackslash() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<style>a::after{content:'\\\\'}/* secret */</style>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<style>a::after{content:'\\\\'}</style>Hello");
     }
 
     @Test

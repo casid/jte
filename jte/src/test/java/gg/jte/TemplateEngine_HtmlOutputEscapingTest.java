@@ -721,6 +721,24 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void jsComment_lessThanAfterComment() {
+        codeResolver.givenCode("template.jte", "<h1>Hello</h1>\n<script>\nx(); // one\nfor (i = 0; i <= 2; i++) y(); // two\n</script>");
+
+        templateEngine.render("template.jte", null, output);
+
+        assertThat(output.toString()).isEqualTo("<h1>Hello</h1>\n<script>\nx(); \nfor (i = 0; i <= 2; i++) y(); \n</script>");
+    }
+
+    @Test
+    void jsComment_lessThanAfterComment_param() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<h1>Hello</h1>\n<script>\nx(); // one\nfor (i = 0; i <= 2; i++) y(); // two\n</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<h1>Hello</h1>\n<script>\nx(); \nfor (i = 0; i <= 2; i++) y(); \n</script>Hello");
+    }
+
+    @Test
     void jsComment_withHtmlCommentsPreserved() {
         codeResolver.givenCode("template.jte", "@param String hello\n<script>// hello\nvar x = 'hello';</script>${hello}");
         templateEngine.setHtmlCommentsPreserved(true);

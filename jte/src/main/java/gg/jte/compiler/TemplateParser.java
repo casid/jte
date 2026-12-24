@@ -446,12 +446,11 @@ public final class TemplateParser {
             templateParser.setStartIndex(startIndex);
             templateParser.parse();
         } catch (TemplateParametersCompleteVisitor.Result result) {
-            if (result.complete) {
-                return true;
-            }
+            return result.complete;
         }
 
-        return false;
+        // The parser stopped at something else, for instance at a < in a script, that it takes for a tag without the text before. No params can follow.
+        return true;
     }
 
     private boolean isContentExpressionAllowed() {

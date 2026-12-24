@@ -276,6 +276,7 @@ This is the same benchmark as above, but the amount of threads was set to `#!jav
 ## Tools
 
 - [Bootify](https://bootify.io) - create Spring Boot apps with jte frontend in Java or Kotlin
+- [ttcli](https://github.com/wimdeblauwe/ttcli) - generate Spring Boot projects with jte, live reloading and Vite
 
 ## Websites rendered with jte
 

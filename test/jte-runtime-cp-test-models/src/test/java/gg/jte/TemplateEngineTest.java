@@ -103,4 +103,11 @@ public class TemplateEngineTest {
         Annotation[] annotations = clazz.getDeclaredAnnotations();
         assertThat(annotations).anyMatch(a -> a instanceof Dummy);
     }
+
+    @ParameterizedTest
+    @MethodSource("templates")
+    void leadingDigitTemplateName(Templates templates) {
+        String output = templates._404().render();
+        assertThat(output).isEqualTo("Not Found");
+    }
 }

@@ -68,6 +68,7 @@ The follow inputs will be picked by the `precompileJte` task:
 | `compileArgs`           | Sets additional compiler arguments for `jte` templates.                           | None                                                           |
 | `kotlinCompileArgs`     | Sets additional compiler arguments for `kte` templates                            | None                                                           |
 | `packageName`           | The package name, where template classes are generated to                         | [`Constants.PACKAGE_NAME_PRECOMPILED`][constants-package-name] |
+| `targetResourceDirectory` | Directory in which to generate binary content. With the default, binary content is also copied to `targetDirectory` | `${project.build.directory}/generated-resources/jte` |
 
 !!! info "About `htmlPolicyClass`"
 
@@ -129,7 +130,7 @@ The follow inputs will be picked by the `generateJte` task:
 | `htmlCommentsPreserved`   | If HTML comments should be preserved in the output                                | `false`                                                        |
 | `binaryStaticContent`     | If to generate a [binary content](binary-rendering.md) resource for each template | `false`                                                        |
 | `packageName`             | The package name, where template classes are generated to                         | [`Constants.PACKAGE_NAME_PRECOMPILED`][constants-package-name] |
-| `targetResourceDirectory` | Directory in which to generate non-java files (resources)                         | None                                                           |
+| `targetResourceDirectory` | Directory in which to generate non-java files (resources)                         | `${project.build.directory}/generated-resources/jte`           |
 
 ### Extensions { #generate-extensions }
 
@@ -166,6 +167,7 @@ The following parameters are available for this extension:
     
     dependencies {
         implementation 'gg.jte:jte-runtime:${jte.version}'
+        implementation 'gg.jte:jte-models-runtime:${jte.version}'
         jteGenerate 'gg.jte:jte-models:${jte.version}'
     }
     
@@ -197,6 +199,7 @@ The following parameters are available for this extension:
     
     dependencies {
         implementation("gg.jte:jte-runtime:${jte.version}")
+        implementation("gg.jte:jte-models-runtime:${jte.version}")
         jteGenerate("gg.jte:jte-models:${jte.version}")
     }
     
@@ -238,7 +241,7 @@ An application jar with generated classes can be built into a native binary usin
     
     dependencies {
         implementation 'gg.jte:jte-runtime:${jte.version}'
-        jteGenerate 'gg.jte:jte-models:${jte.version}'
+        jteGenerate 'gg.jte:jte-native-resources:${jte.version}'
     }
     
     jte {
@@ -256,7 +259,7 @@ An application jar with generated classes can be built into a native binary usin
     
     dependencies {
         implementation("gg.jte:jte-runtime:${jte.version}")
-        jteGenerate("gg.jte:jte-models:${jte.version}")
+        jteGenerate("gg.jte:jte-native-resources:${jte.version}")
     }
     
     jte {

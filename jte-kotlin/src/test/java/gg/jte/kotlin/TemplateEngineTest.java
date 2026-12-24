@@ -638,6 +638,43 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void tagWithParam_comparison() {
+        givenTag("named", """
+                @param one:Boolean
+                @param two:Boolean
+                @param three:Boolean
+                @param four:Boolean
+                ${one}, ${two}, ${three}, ${four}\
+                """);
+        givenTemplate("@template.tag.named(1 == 2, 1 != 2, 1<=2, 1 >= 2)");
+        thenOutputIs("false, true, true, false");
+    }
+
+    @Test
+    void tagWithParam_comparisonWithoutSpaces() {
+        givenTag("named", """
+                @param one:Boolean
+                @param two:Boolean
+                @param three:Boolean
+                @param four:Boolean
+                ${one}, ${two}, ${three}, ${four}\
+                """);
+        givenTemplate("@template.tag.named(1==2,1!=2,1<=2,1>=2)");
+        thenOutputIs("false, true, true, false");
+    }
+
+    @Test
+    void tagWithNamedParam_afterComparison() {
+        givenTag("named", """
+                @param one:Boolean
+                @param two:Boolean
+                ${one}, ${two}\
+                """);
+        givenTemplate("@template.tag.named(1 == 2, two = 1 != 2)");
+        thenOutputIs("false, true");
+    }
+
+    @Test
     void tagWithDefaultParam() {
         givenTag("named", """
                 @param one:Int = 1

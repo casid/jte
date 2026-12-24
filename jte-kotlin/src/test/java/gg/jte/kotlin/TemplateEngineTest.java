@@ -950,6 +950,30 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void functionTypeParam_withDefault_namedArrowParameter() {
+        givenTag("named", """
+                @param f: (Int) -> String = { x -> "default" + x }
+                ${f(1)}\
+                """);
+        givenTemplate("@template.tag.named()");
+
+        thenOutputIs("default1");
+    }
+
+    @Test
+    void functionTypeParam_stringDefaultWithParentheses() {
+        givenTag("named", """
+                @param a: String = ")"
+                @param b: String = "("
+                @param f: (Int) -> String = { "(" + it + ")" }
+                ${a}${b}${f(1)}\
+                """);
+        givenTemplate("@template.tag.named()");
+
+        thenOutputIs(")((1)");
+    }
+
+    @Test
     void functionTypeParam_nullable() {
         givenTag("named", """
                 @param f: ((Int) -> String)? = null

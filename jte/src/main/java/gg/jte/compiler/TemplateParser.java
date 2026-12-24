@@ -7,13 +7,8 @@ import gg.jte.html.HtmlPolicyException;
 import gg.jte.runtime.StringUtils;
 
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public final class TemplateParser {
-    // Either a plain character, a unicode escape, an octal escape or any other escape.
-    private static final Pattern CHARACTER_LITERAL = Pattern.compile("'(?:[^'\\\\\r\n]|\\\\u+[0-9a-fA-F]{4}|\\\\[0-7]{1,3}|\\\\[^u\r\n])'");
-
     private final String templateCode;
     private final TemplateType type;
     private final TemplateParserVisitor visitor;
@@ -391,8 +386,22 @@ public final class TemplateParser {
      * Any other single quote, for instance in a comment, is left alone.
      */
     private int getCharacterLiteralEndIndex(int index) {
-        Matcher matcher = CHARACTER_LITERAL.matcher(templateCode).region(index, endIndex);
-        return matcher.lookingAt() ? matcher.end() - 1 : index;
+        int j = index + 1;
+        if (j >= endIndex || "'\r\n".indexOf(templateCode.charAt(j)) != -1) {
+            return index;
+        }
+
+        if (templateCode.charAt(j) == '\\') {
+            // Skip the escaped character, and the digits of unicode and octal escapes
+            j += 2;
+            while (j < endIndex && Character.isLetterOrDigit(templateCode.charAt(j))) {
+                ++j;
+            }
+        } else {
+            ++j;
+        }
+
+        return j < endIndex && templateCode.charAt(j) == '\'' ? j : index;
     }
 
     private char nextChar() {

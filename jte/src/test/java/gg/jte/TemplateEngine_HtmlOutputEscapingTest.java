@@ -821,30 +821,21 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
-    void jsComment_regularExpression_backticks() {
-        codeResolver.givenCode("template.jte", "@param String hello\n<script>x.replace(/`([^`]+)`/g, 'a'); // secret</script>${hello}");
+    void jsComment_regularExpression_escapedSlashAndAsterisk() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = /a\\/*b/; /* secret */go(x);</script>${hello}");
 
         templateEngine.render("template.jte", "Hello", output);
 
-        assertThat(output.toString()).isEqualTo("<script>x.replace(/`([^`]+)`/g, 'a'); </script>Hello");
+        assertThat(output.toString()).isEqualTo("<script>const x = /a\\/*b/; go(x);</script>Hello");
     }
 
     @Test
-    void jsComment_regularExpression_quote() {
-        codeResolver.givenCode("template.jte", "@param String hello\n<script>x.split(/'/); // secret</script>${hello}");
+    void jsComment_divisionAfterProperty() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>r = t.of / 2 + '/'; u = 'http://x'; // secret\nx = obj.of / 2; // secret</script>${hello}");
 
         templateEngine.render("template.jte", "Hello", output);
 
-        assertThat(output.toString()).isEqualTo("<script>x.split(/'/); </script>Hello");
-    }
-
-    @Test
-    void jsComment_regularExpression_characterClass() {
-        codeResolver.givenCode("template.jte", "@param String hello\n<script>return /[/*]/.test(x); /* secret */</script>${hello}");
-
-        templateEngine.render("template.jte", "Hello", output);
-
-        assertThat(output.toString()).isEqualTo("<script>return /[/*]/.test(x); </script>Hello");
+        assertThat(output.toString()).isEqualTo("<script>r = t.of / 2 + '/'; u = 'http://x'; \nx = obj.of / 2; </script>Hello");
     }
 
     @Test

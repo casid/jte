@@ -712,6 +712,24 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void characterLiteral_attribute() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<a title=\"${hello.indexOf('\"')}\">x</a>");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<a title=\"-1\">x</a>");
+    }
+
+    @Test
+    void characterLiteral_booleanAttribute() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<button disabled=\"${hello.charAt(0) == '}'}\">x</button>");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<button>x</button>");
+    }
+
+    @Test
     void jsComment() {
         codeResolver.givenCode("template.jte", "@param String hello\n<script>// hello\nvar x = 'hello';</script>${hello}");
 

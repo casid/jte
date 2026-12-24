@@ -475,6 +475,41 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void characterLiteral_doubleQuote() {
+        model.hello = "a\"b";
+        givenTemplate("${model.hello!!.replace('\"', '-')} and ${model.hello!!.indexOf('\"')}");
+        thenOutputIs("a-b and 1");
+    }
+
+    @Test
+    void characterLiteral_doubleQuote_condition() {
+        model.hello = "\"";
+        givenTemplate("@if(model.hello!![0] == '\"')quote@endif");
+        thenOutputIs("quote");
+    }
+
+    @Test
+    void characterLiteral_brace() {
+        model.hello = "{a}(b)";
+        givenTemplate("${model.hello!!.indexOf('}')}@if(model.hello!!.indexOf(')') > 0), ${model.hello!!.indexOf('(')}@endif");
+        thenOutputIs("2, 3");
+    }
+
+    @Test
+    void characterLiteral_templateParameter() {
+        givenTag("card", "@param a:Char\n@param b:Char\n${a}${b}");
+        givenTemplate("@template.tag.card(',', b = '\"')");
+        thenOutputIs(",\"");
+    }
+
+    @Test
+    void characterLiteral_escaped() {
+        model.hello = "'\"}\\";
+        givenTemplate("${model.hello!!.indexOf('\\'')}${model.hello!!.indexOf('\\\"')}${model.hello!!.indexOf('\\u007d')}${model.hello!!.indexOf('\\\\')}");
+        thenOutputIs("0123");
+    }
+
+    @Test
     void tag() {
         givenTag("card", """
                 @param firstParam:String

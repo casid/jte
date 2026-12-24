@@ -190,6 +190,8 @@ public final class TemplateParser {
                     extract(templateCode, lastIndex, i, visitor::onCodeStatement);
                     lastIndex = i + 1;
                 }
+            } else if (currentChar == '\'' && currentMode.isTrackStrings()) {
+                i = getCharacterLiteralEndIndex(i);
             } else if (currentChar == '"' && currentMode.isTrackStrings()) {
                 push(Mode.JavaCodeString);
             } else if (currentChar == '"' && currentMode == Mode.JavaCodeString && (countBefore('\\') % 2 == 0)) {
@@ -377,6 +379,29 @@ public final class TemplateParser {
             }
         }
         return count;
+    }
+
+    /**
+     * Finds the end of a character literal, so that the quote in '"' does not start a string and the brace in '}' does not close a block.
+     * Any other single quote, for instance in a comment, is left alone.
+     */
+    private int getCharacterLiteralEndIndex(int index) {
+        int j = index + 1;
+        if (j >= endIndex || "'\r\n".indexOf(templateCode.charAt(j)) != -1) {
+            return index;
+        }
+
+        if (templateCode.charAt(j) == '\\') {
+            // Skip the escaped character, and the digits of unicode and octal escapes
+            j += 2;
+            while (j < endIndex && Character.isLetterOrDigit(templateCode.charAt(j))) {
+                ++j;
+            }
+        } else {
+            ++j;
+        }
+
+        return j < endIndex && templateCode.charAt(j) == '\'' ? j : index;
     }
 
     private char nextChar() {
@@ -925,6 +950,8 @@ public final class TemplateParser {
             } else if (closingOutputIndex == -1) {
                 if (c == '}') {
                     closingOutputIndex = j;
+                } else if (c == '\'') {
+                    j = getCharacterLiteralEndIndex(j);
                 }
             } else {
                 return c == quotes;

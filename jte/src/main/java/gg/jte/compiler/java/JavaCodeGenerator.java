@@ -10,6 +10,7 @@ import gg.jte.runtime.Constants;
 import gg.jte.runtime.DebugInfo;
 import gg.jte.compiler.TemplateType;
 
+import javax.lang.model.SourceVersion;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -667,7 +668,7 @@ public class JavaCodeGenerator implements CodeGenerator {
                 }
             }
 
-            if (nameEndIndex != -1 && dataStartIndex != -1) {
+            if (nameEndIndex != -1 && dataStartIndex != -1 && SourceVersion.isIdentifier(param.substring(0, nameEndIndex).trim())) {
                 name = param.substring(0, nameEndIndex).trim();
                 data = param.substring(dataStartIndex).trim();
             } else {

@@ -623,6 +623,47 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void templateWithUnnamedParam_contentWithAttribute() {
+        givenTemplate("card.jte", """
+                @param gg.jte.Content badge
+                @param String title
+                ${badge} ${title}""");
+        givenTemplate("@template.card(@`<span class=\"badge\">New</span>`, title = model.hello)");
+        thenOutputIs("<span class=\"badge\">New</span> Hello");
+    }
+
+    @Test
+    void templateWithUnnamedParam_contentWithTemplateCall() {
+        givenTemplate("badge.jte", """
+                @param String text
+                <b>${text}</b>""");
+        givenTemplate("card.jte", """
+                @param gg.jte.Content badge
+                ${badge}""");
+        givenTemplate("@template.card(@`@template.badge(text = model.hello)`)");
+        thenOutputIs("<b>Hello</b>");
+    }
+
+    @Test
+    void templateWithUnnamedParam_lambdaWithLocalVariable() {
+        givenTemplate("card.jte", """
+                @param java.util.function.IntSupplier total
+                ${total.getAsInt()}""");
+        givenTemplate("@template.card(() -> { int total = 0; for (int price : new int[]{1, 2}) total += price; return total; })");
+        thenOutputIs("3");
+    }
+
+    @Test
+    void templateWithNamedParam_noSpaces() {
+        givenTemplate("card.jte", """
+                @param gg.jte.Content badge
+                @param String title
+                ${badge} ${title}""");
+        givenTemplate("@template.card(title=model.hello,badge=@`<span class=\"badge\">New</span>`)");
+        thenOutputIs("<span class=\"badge\">New</span> Hello");
+    }
+
+    @Test
     void templateWithNamedParam() {
         givenTemplate("named.jte", """
                 @param int one

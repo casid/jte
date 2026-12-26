@@ -599,6 +599,48 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void tagWithUnnamedParam_contentWithAttribute() {
+        givenTag("card", """
+                @param badge:gg.jte.Content
+                @param title:String
+                ${badge} ${title}\
+                """);
+        givenTemplate("@template.tag.card(@`<span class=\"badge\">New</span>`, title = model.hello)");
+        thenOutputIs("<span class=\"badge\">New</span> Hello");
+    }
+
+    @Test
+    void tagWithUnnamedParam_namedArgument() {
+        givenTag("card", """
+                @param names:String
+                ${names}\
+                """);
+        givenTemplate("@template.tag.card(listOf(model.hello).joinToString(postfix = \"!\"))");
+        thenOutputIs("Hello!");
+    }
+
+    @Test
+    void tagWithUnnamedParam_lambdaWithLocalVariable() {
+        givenTag("card", """
+                @param title:String
+                ${title}\
+                """);
+        givenTemplate("@template.tag.card(model.hello.let { val title = it; title.uppercase() })");
+        thenOutputIs("HELLO");
+    }
+
+    @Test
+    void tagWithNamedParam_backticks() {
+        givenTag("card", """
+                @param `class`:String
+                @param title:String
+                ${`class`} ${title}\
+                """);
+        givenTemplate("@template.tag.card(title = model.hello, `class` = \"badge\")");
+        thenOutputIs("badge Hello");
+    }
+
+    @Test
     void tagWithNamedParam() {
         givenTag("named", """
                 @param one:Int

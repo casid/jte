@@ -10,6 +10,7 @@ import gg.jte.runtime.Constants;
 import gg.jte.runtime.DebugInfo;
 import gg.jte.compiler.TemplateType;
 
+import javax.lang.model.SourceVersion;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -627,6 +628,13 @@ public class KotlinCodeGenerator implements CodeGenerator {
         return binaryTextParts;
     }
 
+    private static boolean isIdentifier(String name) {
+        if (name.startsWith("`")) {
+            return name.indexOf('`', 1) == name.length() - 1;
+        }
+        return SourceVersion.isIdentifier(name);
+    }
+
     class KotlinContentProcessor extends ContentProcessor {
 
         KotlinContentProcessor(int depth, int startLine, String param) {
@@ -695,7 +703,7 @@ public class KotlinCodeGenerator implements CodeGenerator {
                 }
             }
 
-            if (nameEndIndex != -1 && dataStartIndex != -1) {
+            if (nameEndIndex != -1 && dataStartIndex != -1 && isIdentifier(param.substring(0, nameEndIndex).trim())) {
                 name = param.substring(0, nameEndIndex).trim();
                 data = param.substring(dataStartIndex).trim();
             } else {

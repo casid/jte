@@ -71,6 +71,15 @@ public class TemplateEngineTest {
 
     @ParameterizedTest
     @MethodSource("templates")
+    void exceptionLineNumberContentBlock(gg.jte.generated.precompiled.Templates templates) {
+        Throwable cause = catchThrowable(() -> templates.exceptionLineNumberContentBlock(model).render());
+        assertThat(cause).isInstanceOf(TemplateException.class)
+            .hasCauseInstanceOf(NullPointerException.class)
+                .hasMessage("Failed to render exceptionLineNumberContentBlock.jte, error at exceptionLineNumberContentBlock.jte:6");
+    }
+
+    @ParameterizedTest
+    @MethodSource("templates")
     void unusedTag(gg.jte.generated.precompiled.Templates templates) {
         String output = templates.tagUnused("One", "Two").render();
         assertThat(output).isEqualTo("One is One, two is Two.");

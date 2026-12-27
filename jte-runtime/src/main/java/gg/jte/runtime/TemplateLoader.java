@@ -68,8 +68,14 @@ public abstract class TemplateLoader {
 
     private String getClassName(StackTraceElement stackTraceElement) {
         String className = stackTraceElement.getClassName();
-        if (className.endsWith("$Companion")) {
-            return className.substring(0, className.length() - "$Companion".length());
+        if (className.endsWith(Constants.CLASS_SUFFIX)) {
+            return className;
+        }
+
+        // Content blocks and Kotlin companion objects are nested classes of the template class
+        int nestedClassIndex = className.lastIndexOf(Constants.CLASS_SUFFIX + "$");
+        if (nestedClassIndex != -1) {
+            return className.substring(0, nestedClassIndex + Constants.CLASS_SUFFIX.length());
         }
         return className;
     }

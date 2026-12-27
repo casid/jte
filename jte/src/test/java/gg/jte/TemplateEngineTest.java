@@ -1257,6 +1257,41 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void exceptionLineNumber_contentBlock() {
+        givenTemplate("my/layout.jte", """
+                @param gg.jte.Content content
+                ${content}""");
+        givenRawTemplate(
+                """
+                        @param gg.jte.TemplateEngineTest.Model model
+                        @template.my.layout(@`
+                            <p>
+                                ${model.getThatThrows()}
+                            </p>
+                        `)
+                        """
+        );
+
+        thenRenderingFailsWithException()
+                .hasCauseInstanceOf(NullPointerException.class)
+                .hasMessage("Failed to render test/template.jte, error at test/template.jte:4")
+                .hasStackTraceContaining("at gg.jte.generated.ondemand.test.JtetemplateGenerated$1.writeTo(test/template.jte:4)")
+                .hasStackTraceContaining("at gg.jte.generated.ondemand.my.JtelayoutGenerated.render(my/layout.jte:2)");
+    }
+
+    @Test
+    void exceptionLineNumber_dollarInTemplateName() {
+        givenTemplate("myGenerated$dir/aGenerated$b.jte", """
+                @param gg.jte.TemplateEngineTest.Model model
+
+                ${model.getThatThrows()}""");
+
+        Throwable throwable = catchThrowable(() -> templateEngine.render("myGenerated$dir/aGenerated$b.jte", model, new StringOutput()));
+
+        assertThat(throwable).hasMessage("Failed to render myGenerated$dir/aGenerated$b.jte, error at myGenerated$dir/aGenerated$b.jte:3");
+    }
+
+    @Test
     void exceptionLineNumber6() {
         givenTemplate("my/model.jte", """
                 @param gg.jte.TemplateEngineTest.Model model

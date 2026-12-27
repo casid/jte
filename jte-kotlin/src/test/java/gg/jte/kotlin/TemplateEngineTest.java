@@ -1164,6 +1164,28 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void exceptionLineNumber_contentBlock() {
+        dummyCodeResolver.givenCode("my/layout.kte", """
+                @param content:gg.jte.Content
+                ${content}""");
+        givenRawTemplate(
+                """
+                @param model:gg.jte.kotlin.TemplateEngineTest.Model
+                @template.my.layout(@`
+                    <p>
+                        ${model.getThatThrows()}
+                    </p>
+                `)
+                """
+        );
+        thenRenderingFailsWithException()
+                .hasCauseInstanceOf(NullPointerException.class)
+                .hasMessage("Failed to render test/template.kte, error at test/template.kte:4")
+                .hasStackTraceContaining(".writeTo(test/template.kte:4)")
+                .hasStackTraceContaining(".render(my/layout.kte:2)");
+    }
+
+    @Test
     void exceptionLineNumber3() {
         givenRawTemplate(
                 """

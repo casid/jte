@@ -962,6 +962,24 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void eventHandlerEscapesCharacterReferences() {
+        codeResolver.givenCode("template.jte", "@param String name\n<span onclick=\"showName('${name}')\">Click me</span>");
+
+        templateEngine.render("template.jte", "&#39;&apos;&#x27;&quot;A&B", output);
+
+        assertThat(output.toString()).isEqualTo("<span onclick=\"showName('\\x26#39;\\x26apos;\\x26#x27;\\x26quot;A\\x26B')\">Click me</span>");
+    }
+
+    @Test
+    void svgScriptEscapesCharacterReferences() {
+        codeResolver.givenCode("template.jte", "@param String name\n<svg><script>var greeting = 'Hello ${name}';</script></svg>");
+
+        templateEngine.render("template.jte", "&#39;A&B", output);
+
+        assertThat(output.toString()).isEqualTo("<svg><script>var greeting = 'Hello \\x26#39;A\\x26B';</script></svg>");
+    }
+
+    @Test
     void onMethods_policy() {
         OwaspHtmlPolicy policy = new OwaspHtmlPolicy();
         policy.addPolicy(new PreventInlineEventHandlers());

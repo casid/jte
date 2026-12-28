@@ -51,6 +51,7 @@ public class Escape {
                 case '"' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\\"", output);
                 case '`' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\`", output);
                 case '$' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\$", output);
+                case '&' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\x26", output);
                 case '/' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\/", output);
                 case '-' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\-", output);
                 case '\\' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\\\", output);
@@ -77,6 +78,7 @@ public class Escape {
                 case '"' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\x22", output);
                 case '`' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\x60", output);
                 case '$' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\x24", output);
+                case '&' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\x26", output);
                 case '\\' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\\\", output);
                 case '\n' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\n", output);
                 case '\t' -> lastIndex = flushAndEscape(value, lastIndex, i, "\\t", output);

@@ -347,7 +347,7 @@ public class KotlinCodeGenerator implements CodeGenerator {
         writeIndentation(depth);
         kotlinCode.append("jteOutput.setContext(\"").appendTemplateContent(tagName).append("\", null)\n");
 
-        writeCodePart(depth, codePart);
+        writeCodePart(depth, codePart, config.htmlPolicy.allowsContent(tagName));
     }
 
     @Override
@@ -370,9 +370,17 @@ public class KotlinCodeGenerator implements CodeGenerator {
     }
 
     private void writeCodePart(int depth, String codePart) {
+        writeCodePart(depth, codePart, true);
+    }
+
+    private void writeCodePart(int depth, String codePart, boolean allowsContent) {
         writeIndentation(depth);
 
-        kotlinCode.append("jteOutput.writeUserContent(");
+        if (allowsContent) {
+            kotlinCode.append("jteOutput.writeUserContent(");
+        } else {
+            kotlinCode.append("jteOutput.writeScalarValue(");
+        }
         writeCodeWithContentSupport(depth, getCurrentTemplateLine(), codePart);
         kotlinCode.append(")\n");
     }

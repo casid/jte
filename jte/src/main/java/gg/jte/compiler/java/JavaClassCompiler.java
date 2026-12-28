@@ -4,6 +4,7 @@ import gg.jte.TemplateConfig;
 import gg.jte.TemplateException;
 import gg.jte.compiler.ClassCompiler;
 import gg.jte.compiler.ClassUtils;
+import gg.jte.compiler.ContentBlockDiagnostic;
 import gg.jte.runtime.ClassInfo;
 
 import javax.tools.JavaCompiler;
@@ -56,7 +57,10 @@ public class JavaClassCompiler implements ClassCompiler {
         try {
             String absolutePath = classDirectory.toAbsolutePath().toString();
             //Pattern matches '<absolutePath><separatorChar><relativeTemplatePath>.java:<Line>:'
-            Pattern pattern = Pattern.compile("^\\Q%s%s\\E(?<ClassName>.*?)\\.java:(?<LineNumber>\\d+?):".formatted(absolutePath, File.separatorChar), Pattern.MULTILINE);
+            String header = "^\\Q%s%s\\E(?<ClassName>.*?)\\.java:(?<LineNumber>\\d+?):".formatted(absolutePath, File.separatorChar);
+            // Include the source line and indented overload details for this diagnostic only.
+            String contentError = "(?:(?<ScalarError>.*writeScalarValue.*)(?:\\R\\h+.*)*)?";
+            Pattern pattern = Pattern.compile(header + contentError, Pattern.MULTILINE);
             Matcher matcher = pattern.matcher(errors);
 
             String formattedErrors = matcher.replaceAll(mr -> {
@@ -66,7 +70,12 @@ public class JavaClassCompiler implements ClassCompiler {
 
                 int templateLine = templateInfo.lineInfo[javaLine - 1] + 1;
 
-                return Matcher.quoteReplacement(templateInfo.name + ":" + templateLine + "\n" + errors.substring(mr.start(), mr.end()));
+                String diagnostic = mr.group();
+                if (ContentBlockDiagnostic.matches(matcher.group("ScalarError"))) {
+                    Path source = classDirectory.resolve(matcher.group("ClassName") + ".java");
+                    diagnostic = ContentBlockDiagnostic.format(source, javaLine, diagnostic);
+                }
+                return Matcher.quoteReplacement(templateInfo.name + ":" + templateLine + "\n" + diagnostic);
             });
 
             return "Failed to compile template:\n" + formattedErrors;

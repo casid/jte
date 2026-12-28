@@ -318,7 +318,7 @@ public class JavaCodeGenerator implements CodeGenerator {
         writeIndentation(depth);
         javaCode.append("jteOutput.setContext(\"").appendTemplateContent(tagName).append("\", null);\n");
 
-        writeCodePart(depth, codePart);
+        writeCodePart(depth, codePart, config.htmlPolicy.allowsContent(tagName));
     }
 
     @Override
@@ -341,9 +341,17 @@ public class JavaCodeGenerator implements CodeGenerator {
     }
 
     private void writeCodePart(int depth, String codePart) {
+        writeCodePart(depth, codePart, true);
+    }
+
+    private void writeCodePart(int depth, String codePart, boolean allowsContent) {
         writeIndentation(depth);
 
-        javaCode.append("jteOutput.writeUserContent(");
+        if (allowsContent) {
+            javaCode.append("jteOutput.writeUserContent(");
+        } else {
+            javaCode.append("jteOutput.writeScalarValue(");
+        }
         writeJavaCodeWithContentSupport(depth, getCurrentTemplateLine(), codePart);
         javaCode.append(");\n");
     }

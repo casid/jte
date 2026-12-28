@@ -30,6 +30,97 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     StringOutput output = new StringOutput();
 
     @Test
+    void scriptBodyRejectsContentAtCompileTime() {
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.Content script
+                <script>${script}</script>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.")
+                .hasMessageContaining("Write JavaScript directly inside the <script> tag instead.")
+                .hasMessageNotContaining("writeScalarValue");
+    }
+
+    @Test
+    void scriptBodyRejectsContentAfterClosingTagPrefix() {
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.Content script
+                <script>const tag = "</scripture>"; const value = "${script}";</script>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.");
+    }
+
+    @Test
+    void scriptBodyRejectsInlineContentWithHelpfulDiagnostic() {
+        codeResolver.givenCode("template.jte", "<script>${@`hello`}</script>");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:1")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.")
+                .hasMessageNotContaining("writeScalarValue");
+    }
+
+    @Test
+    void scriptBodyPreservesUnrelatedCompilerErrors() {
+        codeResolver.givenCode("template.jte", "<script>${missingVariable}</script>");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:1")
+                .hasMessageContaining("missingVariable")
+                .hasMessageNotContaining("Content blocks are not allowed");
+    }
+
+    @Test
+    void customPolicyCanAllowContentInScriptTags() {
+        templateEngine.setHtmlPolicy(new OwaspHtmlPolicy() {
+            @Override
+            public boolean allowsContent(String tagName) {
+                return "script".equalsIgnoreCase(tagName) || super.allowsContent(tagName);
+            }
+        });
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.Content script
+                <script>${script}</script>""");
+
+        Content script = out -> out.writeContent("window.message = 'Hello';");
+        templateEngine.render("template.jte", script, output);
+
+        assertThat(output.toString()).isEqualTo("<script>window.message = 'Hello';</script>");
+    }
+
+    @Test
+    void customPolicyCanRestrictContentInOtherTags() {
+        OwaspHtmlPolicy policy = new OwaspHtmlPolicy();
+        policy.addPolicy(new PolicyGroup() {
+            @Override
+            public boolean allowsContent(String tagName) {
+                return !"style".equals(tagName);
+            }
+        });
+        templateEngine.setHtmlPolicy(policy);
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.Content styles
+                <style>${styles}</style>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <style> tags.");
+    }
+
+    @Test
     void outputEscaping() {
         codeResolver.givenCode("template.jte",
                 """

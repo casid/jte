@@ -756,7 +756,7 @@ public final class TemplateParser {
                     }
                 }
             } else if (currentHtmlTag.attributesProcessed && regionMatches("</")) {
-                if (templateCode.startsWith(currentHtmlTag.name, i + 1)) {
+                if (matchesClosingTag(currentHtmlTag.name, i + 1)) {
                     if (!currentHtmlTag.bodyIgnored) {
                         if (currentHtmlTag.intercepted) {
                             extractTextPart(i - 1, null);
@@ -851,6 +851,18 @@ public final class TemplateParser {
     private void popHtmlTag() {
         htmlStack.pop();
         currentHtmlTag = htmlStack.peek();
+    }
+
+    private boolean matchesClosingTag(String name, int index) {
+        int afterName = index + name.length();
+        if (afterName >= endIndex || !templateCode.startsWith(name, index)) {
+            return false;
+        }
+        // HTML only treats ASCII whitespace, '/' and '>' as end-tag name delimiters.
+        return switch (templateCode.charAt(afterName)) {
+            case ' ', '\t', '\n', '\f', '\r', '/', '>' -> true;
+            default -> false;
+        };
     }
 
     private String parseHtmlTagName(int index) {

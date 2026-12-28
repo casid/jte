@@ -30,6 +30,76 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     StringOutput output = new StringOutput();
 
     @Test
+    void scriptBodyRejectsContentAtCompileTime() {
+        codeResolver.givenCode("template.kte", """
+                @param script:gg.jte.Content
+                <script>${script}</script>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.kte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.kte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.")
+                .hasMessageContaining("Write JavaScript directly inside the <script> tag instead.")
+                .hasMessageNotContaining("writeScalarValue");
+    }
+
+    @Test
+    void scriptBodyRejectsContentAfterClosingTagPrefix() {
+        codeResolver.givenCode("template.kte", """
+                @param script:gg.jte.Content
+                <script>const tag = "</scripture>"; const value = "${script}";</script>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.kte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.kte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.");
+    }
+
+    @Test
+    void scriptBodyRejectsInlineContentWithHelpfulDiagnostic() {
+        codeResolver.givenCode("template.kte", "<script>${@`hello`}</script>");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.kte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.kte:1")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.")
+                .hasMessageNotContaining("writeScalarValue");
+    }
+
+    @Test
+    void scriptBodyPreservesUnrelatedCompilerErrors() {
+        codeResolver.givenCode("template.kte", "<script>${missingVariable}</script>");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.kte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.kte:1")
+                .hasMessageContaining("missingVariable")
+                .hasMessageNotContaining("Content blocks are not allowed");
+    }
+
+    @Test
+    void customPolicyCanAllowContentInScriptTags() {
+        templateEngine.setHtmlPolicy(new OwaspHtmlPolicy() {
+            @Override
+            public boolean allowsContent(String tagName) {
+                return "script".equalsIgnoreCase(tagName) || super.allowsContent(tagName);
+            }
+        });
+        codeResolver.givenCode("template.kte", """
+                @param script:gg.jte.Content
+                <script>${script}</script>""");
+
+        Content script = out -> out.writeContent("window.message = 'Hello';");
+        templateEngine.render("template.kte", script, output);
+
+        assertThat(output.toString()).isEqualTo("<script>window.message = 'Hello';</script>");
+    }
+
+    @Test
     void outputEscaping() {
         codeResolver.givenCode("template.kte",
                 """

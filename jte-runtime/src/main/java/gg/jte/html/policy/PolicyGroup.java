@@ -16,6 +16,16 @@ public class PolicyGroup implements HtmlPolicy {
     }
 
     @Override
+    public boolean allowsContent(String tagName) {
+        for (HtmlPolicy policy : policies) {
+            if (!policy.allowsContent(tagName)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
     public void validateHtmlTag(HtmlTag htmlTag) throws HtmlPolicyException {
         for (HtmlPolicy policy : policies) {
             policy.validateHtmlTag(htmlTag);

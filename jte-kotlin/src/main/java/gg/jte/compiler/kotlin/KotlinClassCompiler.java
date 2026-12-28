@@ -4,6 +4,7 @@ import gg.jte.TemplateConfig;
 import gg.jte.TemplateException;
 import gg.jte.compiler.ClassCompiler;
 import gg.jte.compiler.ClassUtils;
+import gg.jte.compiler.ContentBlockDiagnostic;
 import gg.jte.runtime.ClassInfo;
 import org.jetbrains.kotlin.cli.common.ExitCode;
 import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments;
@@ -89,9 +90,14 @@ public class KotlinClassCompiler implements ClassCompiler {
                     String className = extractClassName(location);
                     int line = location.getLine();
 
-                    errors.add(new ErrorInfo(className, line, "%s%n%s:%d:%d%nReason: %s".formatted(location.getLineContent(), location.getPath(),
-                            location.getLine(),
-                            location.getColumn(), s)));
+                    String diagnostic = "%s%n%s:%d:%d%nReason: %s".formatted(location.getLineContent(),
+                            location.getPath(), line, location.getColumn(), s);
+                    // Kotlin reports inline content as '<anonymous>' without its interface name.
+                    boolean inlineContent = s.contains("'<anonymous>'") && location.getLineContent().stripLeading().startsWith("jteOutput.writeScalarValue(object : gg.jte.html.HtmlContent {");
+                    if (inlineContent || ContentBlockDiagnostic.matches(s)) {
+                        diagnostic = ContentBlockDiagnostic.format(Path.of(location.getPath()), line, diagnostic);
+                    }
+                    errors.add(new ErrorInfo(className, line, diagnostic));
                 } else {
                     errors.add(new ErrorInfo(null, -1, s));
                 }

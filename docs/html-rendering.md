@@ -95,6 +95,33 @@ User output beginning with the `javascript:` or `data:` scheme is omitted from n
 
 User output in the `srcdoc` attribute of an `iframe` is omitted. Browsers parse its decoded value as another HTML document, so escaping it as a regular HTML attribute does not prevent injected markup from executing. Trusted dynamic `srcdoc` content must use the explicit `$unsafe{}` syntax.
 
+### Script blocks
+
+By default, jte rejects content blocks inside `<script>` tags when compiling your template. A content block can contain user input escaped for HTML. Inside a JavaScript string, that input could close the string and run as code.
+
+Write the JavaScript directly in the `<script>` tag so jte can escape values like `${userName}` for JavaScript.
+
+```html linenums="1"
+<script>
+    const userName = '${userName}';
+</script>
+```
+
+#### Allowing content blocks in scripts
+
+If you need to insert trusted content blocks into scripts, you can opt out before compiling your templates. This applies to every template compiled by that engine and keeps the other default HTML checks in place.
+
+Only use this option if you control the script content. Expressions inside a content block can still use HTML escaping, so keep user input out of these blocks.
+
+```java
+templateEngine.setHtmlPolicy(new OwaspHtmlPolicy() {
+    @Override
+    public boolean allowsContent(String tagName) {
+        return "script".equalsIgnoreCase(tagName) || super.allowsContent(tagName);
+    }
+});
+```
+
 ### JavaScript attributes
 
 User output in HTML attributes is escaped with `gg.jte.html.escape.Escape.javaScriptAttribute`. Those are all HTML attributes starting with `on`.

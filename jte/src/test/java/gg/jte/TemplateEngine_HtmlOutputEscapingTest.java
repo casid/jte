@@ -922,11 +922,11 @@ public class TemplateEngine_HtmlOutputEscapingTest {
 
     @Test
     void jsComment_divisionAfterProperty() {
-        codeResolver.givenCode("template.jte", "@param String hello\n<script>r = t.of / 2 + '/'; u = 'http://x'; // secret\nx = obj.of / 2; // secret</script>${hello}");
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>r = t.of / 2 + '/'; u = 'http://localhost'; // secret\nx = obj.of / 2; // secret</script>${hello}");
 
         templateEngine.render("template.jte", "Hello", output);
 
-        assertThat(output.toString()).isEqualTo("<script>r = t.of / 2 + '/'; u = 'http://x'; \nx = obj.of / 2; </script>Hello");
+        assertThat(output.toString()).isEqualTo("<script>r = t.of / 2 + '/'; u = 'http://localhost'; \nx = obj.of / 2; </script>Hello");
     }
 
     @Test

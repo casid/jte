@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.web.servlet.resource.ResourceUrlEncodingFilter;
 import org.springframework.web.servlet.view.AbstractTemplateViewResolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,5 +47,32 @@ public class ServletJteAutoConfigurationTests {
                         .hasNotFailed()
                         .hasSingleBean(TemplateEngine.class)
                         .doesNotHaveBean(JteViewResolver.class));
+    }
+
+    @Test
+    void resourceUrlEncodingFilterIsRegisteredWithResourceChain() {
+        this.contextRunner.withPropertyValues("spring.web.resources.chain.strategy.content.enabled=true")
+                .run((context) -> assertThat(context)
+                        .hasNotFailed()
+                        .getBean("resourceUrlEncodingFilter", FilterRegistrationBean.class)
+                        .satisfies(registration -> assertThat(registration.getFilter()).isInstanceOf(ResourceUrlEncodingFilter.class)));
+    }
+
+    @Test
+    void resourceUrlEncodingFilterIsNotRegisteredWithoutResourceChain() {
+        this.contextRunner.withPropertyValues("spring.web.resources.chain.enabled=false")
+                .run((context) -> assertThat(context)
+                        .hasNotFailed()
+                        .doesNotHaveBean(FilterRegistrationBean.class));
+    }
+
+    @Test
+    void resourceUrlEncodingFilterBacksOffForExistingFilter() {
+        this.contextRunner.withPropertyValues("spring.web.resources.chain.strategy.content.enabled=true")
+                .withBean("customFilter", ResourceUrlEncodingFilter.class, ResourceUrlEncodingFilter::new)
+                .run((context) -> assertThat(context)
+                        .hasNotFailed()
+                        .hasSingleBean(ResourceUrlEncodingFilter.class)
+                        .doesNotHaveBean(FilterRegistrationBean.class));
     }
 }

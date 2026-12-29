@@ -44,10 +44,17 @@ public class GradleMatrixTest {
 
     public static final String TASK_NAME = ":check";
 
+    /**
+     * Project using a Kotlin version below the minimum supported by jte-kotlin. Its build is expected to fail, so it is
+     * excluded from {@link #runGradleBuild(Path, String)} and checked by {@link #failOnUnsupportedKotlinVersion(Path, String)}.
+     */
+    public static final String UNSUPPORTED_KOTLIN_PROJECT = "jte-runtime-cp-test-models-gradle-kotlin-unsupported";
+
     public static Stream<Arguments> runGradleBuild() throws IOException {
         return Files.find(Paths.get(".."), 2, (p, attr) -> p.getFileName().toString().startsWith("settings.gradle"))
                 .map(Path::getParent)
                 .filter(p -> p.getFileName().toString().startsWith("jte-runtime") || p.getFileName().toString().startsWith("kte-runtime"))
+                .filter(p -> !p.getFileName().toString().equals(UNSUPPORTED_KOTLIN_PROJECT))
                 .flatMap(p -> GRADLE_VERSIONS.stream().map(v -> Arguments.arguments(p, v)));
     }
 
@@ -73,10 +80,40 @@ public class GradleMatrixTest {
         );
     }
 
+    public static Stream<Arguments> failOnUnsupportedKotlinVersion() {
+        return GRADLE_VERSIONS.stream().map(v -> Arguments.arguments(Paths.get("..", UNSUPPORTED_KOTLIN_PROJECT), v));
+    }
+
+    /**
+     * Guards the minimum Kotlin version documented in docs/kotlin.md: a project on a Kotlin version below that minimum
+     * must fail to compile with the incompatible-metadata error, not succeed or fail for some other reason.
+     */
+    @ParameterizedTest
+    @MethodSource
+    public void failOnUnsupportedKotlinVersion(Path projectDir, String gradleVersion) throws IOException {
+        deleteDir(projectDir.resolve(".gradle/configuration-cache"));
+
+        BuildResult result = runner(projectDir, gradleVersion, TASK_NAME).buildAndFail();
+
+        BuildTask compileKotlin = result.task(":compileKotlin");
+        Assertions.assertNotNull(compileKotlin, "Build result must have a task :compileKotlin. Build output: \n" + result.getOutput());
+        Assertions.assertEquals(
+            TaskOutcome.FAILED,
+            compileKotlin.getOutcome(),
+            String.format("Expected :compileKotlin to fail in %s with Gradle Version %s", projectDir, gradleVersion)
+        );
+        Assertions.assertTrue(
+            result.getOutput().contains("Module was compiled with an incompatible version of Kotlin."),
+            "Expected the incompatible Kotlin metadata error. Build output: \n" + result.getOutput()
+        );
+    }
+
     public static Stream<Arguments> checkBuildCache() {
-        return Stream
-                .of(Paths.get("../jte-runtime-cp-test-models-gradle"), Paths.get("../jte-runtime-test-gradle-convention"))
-                .flatMap(p -> GRADLE_VERSIONS.stream().map(v -> Arguments.arguments(p, v)));
+        return Stream.of(
+                Paths.get("../jte-runtime-cp-test-models-gradle"),
+                Paths.get("../jte-runtime-test-gradle-convention"),
+                Paths.get("../jte-runtime-test-gradle-convention-binary")
+        ).flatMap(p -> GRADLE_VERSIONS.stream().map(v -> Arguments.arguments(p, v)));
     }
 
     @ParameterizedTest
@@ -85,13 +122,15 @@ public class GradleMatrixTest {
         // Start the test with a clean slate. This ensures that the task outcome
         // won't be something as `TaskOutcome.UP_TO_DATE`.
         deleteDir(projectDir.resolve("build"));
+        deleteDir(projectDir.resolve("jte-classes"));
 
         // First run to populate the cache
         runner(projectDir, gradleVersion, "--build-cache", TASK_NAME).build();
 
-        // Delete the build directory so that the next run uses
+        // Delete the build directory and the precompiled classes so that the next run
         // will need to use the build cache.
         deleteDir(projectDir.resolve("build"));
+        deleteDir(projectDir.resolve("jte-classes"));
 
         // The second run must use the build cache.
         BuildResult result = runner(projectDir, gradleVersion, "--build-cache", TASK_NAME).build();
@@ -118,6 +157,38 @@ public class GradleMatrixTest {
             task.getOutcome(),
             String.format("Expected outcome for task %s was %s, but got %s. Build output: \n %s", task.getPath(), TaskOutcome.FROM_CACHE, task.getOutcome(), result.getOutput())
         ));
+    }
+
+    public static Stream<Arguments> checkProjectNamespace() {
+        return GRADLE_VERSIONS.stream().flatMap(v -> Stream.of(
+                Arguments.arguments(null, "gg.jte.testgroup/jte-runtime-cp-test-gradle-convention", v),
+                Arguments.arguments("", "jte-runtime-cp-test-gradle-convention", v)
+        ));
+    }
+
+    @ParameterizedTest
+    @MethodSource
+    public void checkProjectNamespace(String groupOverride, String expectedNamespace, String gradleVersion) throws IOException {
+        Path projectDir = Paths.get("../jte-runtime-cp-test-gradle-convention");
+        deleteDir(projectDir.resolve("build"));
+        deleteDir(projectDir.resolve(".gradle/configuration-cache"));
+
+        List<String> args = new ArrayList<>();
+        if (groupOverride != null) {
+            args.add("-PtestGroup=" + groupOverride);
+        }
+        args.add(":generateJte");
+        BuildResult result = runner(projectDir, gradleVersion, args.toArray(new String[0])).build();
+
+        BuildTask task = result.task(":generateJte");
+        Assertions.assertNotNull(task, "Build result must have a task :generateJte");
+        Assertions.assertEquals(TaskOutcome.SUCCESS, task.getOutcome());
+
+        Path nativeImageDir = projectDir.resolve("build/generated-resources/jte/META-INF/native-image/jte-generated");
+        Path expectedDir = nativeImageDir.resolve(expectedNamespace);
+        Assertions.assertTrue(Files.exists(expectedDir.resolve("native-image.properties")), "Expected native-image.properties in " + expectedDir);
+        Assertions.assertTrue(Files.exists(expectedDir.resolve("reflection-config.json")), "Expected reflection-config.json in " + expectedDir);
+        Assertions.assertTrue(Files.exists(expectedDir.resolve("resource-config.json")), "Expected resource-config.json in " + expectedDir);
     }
 
     private GradleRunner runner(Path projectDir, String gradleVersion, String ... extraArgs) {

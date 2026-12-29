@@ -1,6 +1,7 @@
 package gg.jte.springframework.boot.autoconfigure;
 
 import gg.jte.TemplateEngine;
+import gg.jte.TemplateNotFoundException;
 import gg.jte.output.Utf8ByteOutput;
 import org.jspecify.annotations.NonNull;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -26,7 +27,16 @@ public class ReactiveJteView extends AbstractUrlBasedView {
 
     @Override
     public boolean checkResourceExists(@NonNull Locale locale) {
-        return templateEngine.hasTemplate(this.getUrl());
+        String url = templateName();
+        try {
+            templateEngine.prepareForRendering(url);
+            return true;
+        } catch (TemplateNotFoundException e) {
+            if (logger.isDebugEnabled()) {
+                logger.debug("jte template [" + url + "] not found", e);
+            }
+            return false;
+        }
     }
 
     @Override
@@ -34,7 +44,7 @@ public class ReactiveJteView extends AbstractUrlBasedView {
     protected Mono<Void> renderInternal(@NonNull Map<String, Object> renderAttributes, MediaType contentType, ServerWebExchange exchange) {
         return exchange.getResponse().writeWith(Mono
                 .fromCallable(() -> {
-                    String url = this.getUrl();
+                    String url = templateName();
                     Utf8ByteOutput output = new Utf8ByteOutput();
                     templateEngine.render(url, renderAttributes, output);
 
@@ -51,5 +61,14 @@ public class ReactiveJteView extends AbstractUrlBasedView {
                         throw ex;
                     }
                 }).doOnDiscard(PooledDataBuffer.class, DataBufferUtils::release));
+    }
+
+    /**
+     * Spring view names may start with a slash, for instance {@code return "/greeting"}.
+     * jte template names are relative to the template root, so the leading slash is dropped.
+     */
+    private String templateName() {
+        String url = this.getUrl();
+        return url != null && url.startsWith("/") ? url.substring(1) : url;
     }
 }

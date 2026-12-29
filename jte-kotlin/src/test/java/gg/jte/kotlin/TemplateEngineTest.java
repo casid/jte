@@ -475,6 +475,41 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void characterLiteral_doubleQuote() {
+        model.hello = "a\"b";
+        givenTemplate("${model.hello!!.replace('\"', '-')} and ${model.hello!!.indexOf('\"')}");
+        thenOutputIs("a-b and 1");
+    }
+
+    @Test
+    void characterLiteral_doubleQuote_condition() {
+        model.hello = "\"";
+        givenTemplate("@if(model.hello!![0] == '\"')quote@endif");
+        thenOutputIs("quote");
+    }
+
+    @Test
+    void characterLiteral_brace() {
+        model.hello = "{a}(b)";
+        givenTemplate("${model.hello!!.indexOf('}')}@if(model.hello!!.indexOf(')') > 0), ${model.hello!!.indexOf('(')}@endif");
+        thenOutputIs("2, 3");
+    }
+
+    @Test
+    void characterLiteral_templateParameter() {
+        givenTag("card", "@param a:Char\n@param b:Char\n${a}${b}");
+        givenTemplate("@template.tag.card(',', b = '\"')");
+        thenOutputIs(",\"");
+    }
+
+    @Test
+    void characterLiteral_escaped() {
+        model.hello = "'\"}\\";
+        givenTemplate("${model.hello!!.indexOf('\\'')}${model.hello!!.indexOf('\\\"')}${model.hello!!.indexOf('\\u007d')}${model.hello!!.indexOf('\\\\')}");
+        thenOutputIs("0123");
+    }
+
+    @Test
     void tag() {
         givenTag("card", """
                 @param firstParam:String
@@ -588,7 +623,7 @@ public class TemplateEngineTest {
     void tagWithoutParams_paramPassed() {
         givenTag("basic", "I do nothing!");
         givenTemplate("@template.tag.basic(42)");
-        thenRenderingFailsWithException().hasMessageStartingWith("Failed to compile template, error at test/template.kte:2");
+        thenRenderingFailsWithException().hasMessageStartingWith("Failed to compile template:\ntest/template.kte:2");
     }
 
     @Test
@@ -596,6 +631,48 @@ public class TemplateEngineTest {
         givenTag("my/basic", "I have a custom package");
         givenTemplate("@template.tag.my.basic()");
         thenOutputIs("I have a custom package");
+    }
+
+    @Test
+    void tagWithUnnamedParam_contentWithAttribute() {
+        givenTag("card", """
+                @param badge:gg.jte.Content
+                @param title:String
+                ${badge} ${title}\
+                """);
+        givenTemplate("@template.tag.card(@`<span class=\"badge\">New</span>`, title = model.hello)");
+        thenOutputIs("<span class=\"badge\">New</span> Hello");
+    }
+
+    @Test
+    void tagWithUnnamedParam_namedArgument() {
+        givenTag("card", """
+                @param names:String
+                ${names}\
+                """);
+        givenTemplate("@template.tag.card(listOf(model.hello).joinToString(postfix = \"!\"))");
+        thenOutputIs("Hello!");
+    }
+
+    @Test
+    void tagWithUnnamedParam_lambdaWithLocalVariable() {
+        givenTag("card", """
+                @param title:String
+                ${title}\
+                """);
+        givenTemplate("@template.tag.card(model.hello.let { val title = it; title.uppercase() })");
+        thenOutputIs("HELLO");
+    }
+
+    @Test
+    void tagWithNamedParam_backticks() {
+        givenTag("card", """
+                @param `class`:String
+                @param title:String
+                ${`class`} ${title}\
+                """);
+        givenTemplate("@template.tag.card(title = model.hello, `class` = \"badge\")");
+        thenOutputIs("badge Hello");
     }
 
     @Test
@@ -859,6 +936,186 @@ public class TemplateEngineTest {
         templateEngine.render(templateName, TemplateUtils.toMap(), output);
 
         assertThat(output.toString()).isEqualTo("Your age is 10");
+    }
+
+    @Test
+    void functionTypeParam() {
+        givenTag("named", """
+                @param f: (Int) -> String
+                ${f(42)}\
+                """);
+        givenTemplate("@template.tag.named(f = { it.toString() })");
+
+        thenOutputIs("42");
+    }
+
+    @Test
+    void functionTypeParam_multipleArguments() {
+        givenTag("named", """
+                @param f: (Int, Int) -> Int
+                ${f(40, 2)}\
+                """);
+        givenTemplate("@template.tag.named(f = { a, b -> a + b })");
+
+        thenOutputIs("42");
+    }
+
+    @Test
+    void functionTypeParam_noArguments() {
+        givenTag("named", """
+                @param f: () -> String
+                ${f()}\
+                """);
+        givenTemplate("@template.tag.named(f = { \"hi\" })");
+
+        thenOutputIs("hi");
+    }
+
+    @Test
+    void functionTypeParam_noSpacesAroundArrow() {
+        givenTag("named", """
+                @param f:(Int)->String
+                ${f(1)}\
+                """);
+        givenTemplate("@template.tag.named(f = { it.toString() })");
+
+        thenOutputIs("1");
+    }
+
+    @Test
+    void functionTypeParam_nestedParentheses() {
+        givenTag("named", """
+                @param f: ((Int) -> Int) -> Int
+                ${f { it + 1 }}\
+                """);
+        givenTemplate("@template.tag.named(f = { g -> g(41) })");
+
+        thenOutputIs("42");
+    }
+
+    @Test
+    void functionTypeParam_insideGeneric() {
+        givenTag("named", """
+                @param fs: Map<String, (Int) -> Int>
+                ${fs["a"]!!(41)}\
+                """);
+        givenTemplate("@template.tag.named(fs = mapOf(\"a\" to { x: Int -> x + 1 }))");
+
+        thenOutputIs("42");
+    }
+
+    @Test
+    void functionTypeParam_withDefault() {
+        givenTag("named", """
+                @param f: (Int) -> String = { "default" + it }
+                ${f(1)}\
+                """);
+        givenTemplate("@template.tag.named()");
+
+        thenOutputIs("default1");
+    }
+
+    @Test
+    void functionTypeParam_withDefault_overridden() {
+        givenTag("named", """
+                @param f: (Int) -> String = { "default" + it }
+                ${f(1)}\
+                """);
+        givenTemplate("@template.tag.named(f = { \"custom\" + it })");
+
+        thenOutputIs("custom1");
+    }
+
+    @Test
+    void functionTypeParam_withDefault_namedArrowParameter() {
+        givenTag("named", """
+                @param f: (Int) -> String = { x -> "default" + x }
+                ${f(1)}\
+                """);
+        givenTemplate("@template.tag.named()");
+
+        thenOutputIs("default1");
+    }
+
+    @Test
+    void functionTypeParam_stringDefaultWithParentheses() {
+        givenTag("named", """
+                @param a: String = ")"
+                @param b: String = "("
+                @param f: (Int) -> String = { "(" + it + ")" }
+                ${a}${b}${f(1)}\
+                """);
+        givenTemplate("@template.tag.named()");
+
+        thenOutputIs(")((1)");
+    }
+
+    @Test
+    void functionTypeParam_nullable() {
+        givenTag("named", """
+                @param f: ((Int) -> String)? = null
+                ${f?.invoke(1)}\
+                """);
+        givenTemplate("@template.tag.named()");
+
+        thenOutputIs("");
+    }
+
+    @Test
+    void functionTypeParam_withReceiver() {
+        givenTag("named", """
+                @param f: Int.() -> String
+                ${5.f()}\
+                """);
+        givenTemplate("@template.tag.named(f = { toString() })");
+
+        thenOutputIs("5");
+    }
+
+    @Test
+    void functionTypeParam_followedByParam() {
+        givenTag("named", """
+                @param f: (Int) -> String
+                @param x: Int
+                ${f(x)}\
+                """);
+        givenTemplate("@template.tag.named(f = { it.toString() }, x = 7)");
+
+        thenOutputIs("7");
+    }
+
+    @Test
+    void functionTypeParam_irregularWhitespaceAroundArrow() {
+        givenTag("named", """
+                @param a: (Int)  ->  String
+                @param b: (Int)-> String
+                @param c: (Int) ->String
+                @param d: (Int) -> (String)
+                ${a(1)}${b(2)}${c(3)}${d(4)}\
+                """);
+        givenTemplate("@template.tag.named(a = { it.toString() }, b = { it.toString() }, c = { it.toString() }, d = { it.toString() })");
+
+        thenOutputIs("1234");
+    }
+
+    @Test
+    void paramDefaultValueWithMultipleParentheses() {
+        givenRawTemplate("@param x: Int = (1 + 2) * (3 + 4)\n${x}");
+
+        StringOutput output = new StringOutput();
+        templateEngine.render(templateName, TemplateUtils.toMap(), output);
+
+        assertThat(output.toString()).isEqualTo("21");
+    }
+
+    @Test
+    void paramDefaultValueStartingWithParenthesis() {
+        givenRawTemplate("@param x: Int = (1 + 2) * 2\n${x}");
+
+        StringOutput output = new StringOutput();
+        templateEngine.render(templateName, TemplateUtils.toMap(), output);
+
+        assertThat(output.toString()).isEqualTo("6");
     }
 
     @Test
@@ -1164,6 +1421,28 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void exceptionLineNumber_contentBlock() {
+        dummyCodeResolver.givenCode("my/layout.kte", """
+                @param content:gg.jte.Content
+                ${content}""");
+        givenRawTemplate(
+                """
+                @param model:gg.jte.kotlin.TemplateEngineTest.Model
+                @template.my.layout(@`
+                    <p>
+                        ${model.getThatThrows()}
+                    </p>
+                `)
+                """
+        );
+        thenRenderingFailsWithException()
+                .hasCauseInstanceOf(NullPointerException.class)
+                .hasMessage("Failed to render test/template.kte, error at test/template.kte:4")
+                .hasStackTraceContaining(".writeTo(test/template.kte:4)")
+                .hasStackTraceContaining(".render(my/layout.kte:2)");
+    }
+
+    @Test
     void exceptionLineNumber3() {
         givenRawTemplate(
                 """
@@ -1283,7 +1562,7 @@ public class TemplateEngineTest {
                 """);
 
         thenRenderingFailsWithException()
-                .hasMessageStartingWith("Failed to compile template, error at test/template.kte:4\n")
+                .hasMessageStartingWith("Failed to compile template:\ntest/template.kte:4\n")
                 .hasMessageContaining("Unresolved reference")
                 .hasMessageContaining("model.helloUnknown");
     }
@@ -1293,7 +1572,7 @@ public class TemplateEngineTest {
         givenTag("test", "@param model:gg.jte.kotlin.TemplateEngineTest.Model\nThis will not compile!\n${model.helloUnknown}\n!!");
         givenTemplate("@template.tag.test(model)");
         thenRenderingFailsWithException()
-                .hasMessageStartingWith("Failed to compile template, error at tag/test.kte:3\n")
+                .hasMessageStartingWith("Failed to compile template:\ntag/test.kte:3\n")
                 .hasMessageContaining("Unresolved reference")
                 .hasMessageContaining("model.helloUnknown");
     }
@@ -1311,7 +1590,7 @@ public class TemplateEngineTest {
                 """);
         givenTemplate("@template.tag.test(model)");
         thenRenderingFailsWithException()
-                .hasMessageStartingWith("Failed to compile template, error at tag/test.kte:5\n")
+                .hasMessageStartingWith("Failed to compile template:\ntag/test.kte:5\n")
                 .hasMessageContaining("Unresolved reference")
                 .hasMessageContaining("model.helloUnknown");
     }

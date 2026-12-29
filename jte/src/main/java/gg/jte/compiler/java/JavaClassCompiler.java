@@ -4,6 +4,7 @@ import gg.jte.TemplateConfig;
 import gg.jte.TemplateException;
 import gg.jte.compiler.ClassCompiler;
 import gg.jte.compiler.ClassUtils;
+import gg.jte.compiler.ContentBlockDiagnostic;
 import gg.jte.runtime.ClassInfo;
 
 import javax.tools.JavaCompiler;
@@ -55,22 +56,31 @@ public class JavaClassCompiler implements ClassCompiler {
     private static String getErrorMessage(String errors, Path classDirectory, Map<String, ClassInfo> templateByClassName) {
         try {
             String absolutePath = classDirectory.toAbsolutePath().toString();
-            //Pattern matches '<absolutePath><separatorChar><relativeTemplatePath>.java:<Line>: error'
-            Pattern pattern = Pattern.compile("^\\Q%s%s\\E(?<ClassName>.*?)\\.java:(?<LineNumber>\\d+?): error".formatted(absolutePath, File.separatorChar), Pattern.MULTILINE);
+            //Pattern matches '<absolutePath><separatorChar><relativeTemplatePath>.java:<Line>:'
+            String header = "^\\Q%s%s\\E(?<ClassName>.*?)\\.java:(?<LineNumber>\\d+?):".formatted(absolutePath, File.separatorChar);
+            // Include the source line and indented overload details for this diagnostic only.
+            String contentError = "(?:(?<ScalarError>.*writeScalarValue.*)(?:\\R\\h+.*)*)?";
+            Pattern pattern = Pattern.compile(header + contentError, Pattern.MULTILINE);
             Matcher matcher = pattern.matcher(errors);
-            if (!matcher.find()) {
-                return "Failed to compile template, error at\n" + errors;
-            }
 
-            String className = matcher.group("ClassName").replace(File.separatorChar, '.');
-            int javaLine = Integer.parseInt(matcher.group("LineNumber"));
+            String formattedErrors = matcher.replaceAll(mr -> {
+                String className = matcher.group("ClassName").replace(File.separatorChar, '.');
+                int javaLine = Integer.parseInt(matcher.group("LineNumber"));
+                ClassInfo templateInfo = templateByClassName.get(className);
 
-            ClassInfo templateInfo = templateByClassName.get(className);
-            int templateLine = templateInfo.lineInfo[javaLine - 1] + 1;
+                int templateLine = templateInfo.lineInfo[javaLine - 1] + 1;
 
-            return "Failed to compile template, error at " + templateInfo.name + ":" + templateLine + "\n" + errors;
+                String diagnostic = mr.group();
+                if (ContentBlockDiagnostic.matches(matcher.group("ScalarError"))) {
+                    Path source = classDirectory.resolve(matcher.group("ClassName") + ".java");
+                    diagnostic = ContentBlockDiagnostic.format(source, javaLine, diagnostic);
+                }
+                return Matcher.quoteReplacement(templateInfo.name + ":" + templateLine + "\n" + diagnostic);
+            });
+
+            return "Failed to compile template:\n" + formattedErrors;
         } catch (Exception e) {
-            return "Failed to compile template, error at\n" + errors;
+            return "Failed to compile template:\n" + errors;
         }
     }
 }

@@ -32,5 +32,7 @@ interface PrecompileJteParams extends WorkParameters {
 
     DirectoryProperty getTargetResourceDirectory();
 
+    Property<Boolean> getCopyBinaryContentToTargetDirectory();
+
     ConfigurableFileCollection getCompilePath();
 }

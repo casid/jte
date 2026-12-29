@@ -8,5 +8,6 @@ public class OwaspHtmlPolicy extends PolicyGroup {
         addPolicy(new PreventOutputInTagsAndAttributes());
         addPolicy(new PreventUnquotedAttributes());
         addPolicy(new PreventInvalidAttributeNames());
+        addPolicy(new PreventContentInScriptTags());
     }
 }

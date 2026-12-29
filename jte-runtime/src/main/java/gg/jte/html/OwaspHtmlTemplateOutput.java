@@ -55,7 +55,7 @@ public class OwaspHtmlTemplateOutput implements HtmlTemplateOutput {
     }
 
     private void writeTagBodyUserContent(String value) {
-        if ("script".equals(tagName)) {
+        if ("script".equalsIgnoreCase(tagName)) {
             Escape.javaScriptBlock(value, templateOutput);
         } else {
             Escape.htmlContent(value, templateOutput);
@@ -63,15 +63,40 @@ public class OwaspHtmlTemplateOutput implements HtmlTemplateOutput {
     }
 
     private void writeTagAttributeUserContent(String value) {
-        if ("a".equals(tagName) && "href".equals(attributeName) && StringUtils.startsWithIgnoringCaseAndWhitespaces(value, "javascript:")) {
+        if ("iframe".equalsIgnoreCase(tagName) && "srcdoc".equalsIgnoreCase(attributeName)) {
             return;
         }
 
-        if (attributeName.startsWith("on")) {
+        if (isGuardedUrlAttribute() && isUnsafeUrl(value)) {
+            return;
+        }
+
+        if (attributeName.regionMatches(true, 0, "on", 0, 2)) {
             Escape.javaScriptAttribute(value, templateOutput);
         } else {
             Escape.htmlAttribute(value, templateOutput);
         }
+    }
+
+    private boolean isGuardedUrlAttribute() {
+        if ("href".equalsIgnoreCase(attributeName)) {
+            return "a".equalsIgnoreCase(tagName) || "area".equalsIgnoreCase(tagName) || "base".equalsIgnoreCase(tagName);
+        }
+
+        if ("src".equalsIgnoreCase(attributeName)) {
+            return "iframe".equalsIgnoreCase(tagName);
+        }
+
+        if ("formaction".equalsIgnoreCase(attributeName)) {
+            return "button".equalsIgnoreCase(tagName) || "input".equalsIgnoreCase(tagName);
+        }
+
+        return "form".equalsIgnoreCase(tagName) && "action".equalsIgnoreCase(attributeName);
+    }
+
+    private boolean isUnsafeUrl(String value) {
+        return StringUtils.startsWithIgnoringCaseAndWhitespaces(value, "javascript:") ||
+                StringUtils.startsWithIgnoringCaseAndWhitespaces(value, "data:");
     }
 
     @Override

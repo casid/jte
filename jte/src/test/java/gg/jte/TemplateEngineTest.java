@@ -503,6 +503,47 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void characterLiteral_doubleQuote() {
+        model.hello = "a\"b";
+        givenTemplate("${model.hello.replace('\"', '-')} and ${model.hello.indexOf('\"')}");
+        thenOutputIs("a-b and 1");
+    }
+
+    @Test
+    void characterLiteral_doubleQuote_condition() {
+        model.hello = "\"";
+        givenTemplate("@if(model.hello.charAt(0) == '\"')quote@endif");
+        thenOutputIs("quote");
+    }
+
+    @Test
+    void characterLiteral_brace() {
+        model.hello = "{a}(b)";
+        givenTemplate("${model.hello.indexOf('}')}@if(model.hello.indexOf(')') > 0), ${model.hello.indexOf('(')}@endif");
+        thenOutputIs("2, 3");
+    }
+
+    @Test
+    void characterLiteral_escaped() {
+        model.hello = "'\"}\\";
+        givenTemplate("${model.hello.indexOf('\\'')}${model.hello.indexOf('\\\"')}${model.hello.indexOf('\\u007d')}${model.hello.indexOf('\\\\')}");
+        thenOutputIs("0123");
+    }
+
+    @Test
+    void characterLiteral_templateParameter() {
+        givenTemplate("card.jte", "@param char a\n@param char b\n${a}${b}");
+        givenTemplate("@template.card(',', b = '\"')");
+        thenOutputIs(",\"");
+    }
+
+    @Test
+    void characterLiteral_singleQuoteInComment() {
+        givenTemplate("!{int x = 1; /* it's one, isn't it? */}${x}");
+        thenOutputIs("1");
+    }
+
+    @Test
     void template() {
         givenTemplate("card.jte", """
                 @param java.lang.String firstParam
@@ -612,7 +653,7 @@ public class TemplateEngineTest {
     void templateWithoutParams_paramPassed() {
         givenTemplate("basic.jte", "I do nothing!");
         givenTemplate("@template.basic(42)");
-        thenRenderingFailsWithException().hasMessageStartingWith("Failed to compile template, error at test/template.jte:2");
+        thenRenderingFailsWithException().hasMessageStartingWith("Failed to compile template:\ntest/template.jte:2");
     }
 
     @Test
@@ -620,6 +661,47 @@ public class TemplateEngineTest {
         givenTemplate("my/basic.jte", "I have a custom package");
         givenTemplate("@template.my.basic()");
         thenOutputIs("I have a custom package");
+    }
+
+    @Test
+    void templateWithUnnamedParam_contentWithAttribute() {
+        givenTemplate("card.jte", """
+                @param gg.jte.Content badge
+                @param String title
+                ${badge} ${title}""");
+        givenTemplate("@template.card(@`<span class=\"badge\">New</span>`, title = model.hello)");
+        thenOutputIs("<span class=\"badge\">New</span> Hello");
+    }
+
+    @Test
+    void templateWithUnnamedParam_contentWithTemplateCall() {
+        givenTemplate("badge.jte", """
+                @param String text
+                <b>${text}</b>""");
+        givenTemplate("card.jte", """
+                @param gg.jte.Content badge
+                ${badge}""");
+        givenTemplate("@template.card(@`@template.badge(text = model.hello)`)");
+        thenOutputIs("<b>Hello</b>");
+    }
+
+    @Test
+    void templateWithUnnamedParam_lambdaWithLocalVariable() {
+        givenTemplate("card.jte", """
+                @param java.util.function.IntSupplier total
+                ${total.getAsInt()}""");
+        givenTemplate("@template.card(() -> { int total = 0; for (int price : new int[]{1, 2}) total += price; return total; })");
+        thenOutputIs("3");
+    }
+
+    @Test
+    void templateWithNamedParam_noSpaces() {
+        givenTemplate("card.jte", """
+                @param gg.jte.Content badge
+                @param String title
+                ${badge} ${title}""");
+        givenTemplate("@template.card(title=model.hello,badge=@`<span class=\"badge\">New</span>`)");
+        thenOutputIs("<span class=\"badge\">New</span> Hello");
     }
 
     @Test
@@ -1257,6 +1339,41 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void exceptionLineNumber_contentBlock() {
+        givenTemplate("my/layout.jte", """
+                @param gg.jte.Content content
+                ${content}""");
+        givenRawTemplate(
+                """
+                        @param gg.jte.TemplateEngineTest.Model model
+                        @template.my.layout(@`
+                            <p>
+                                ${model.getThatThrows()}
+                            </p>
+                        `)
+                        """
+        );
+
+        thenRenderingFailsWithException()
+                .hasCauseInstanceOf(NullPointerException.class)
+                .hasMessage("Failed to render test/template.jte, error at test/template.jte:4")
+                .hasStackTraceContaining("at gg.jte.generated.ondemand.test.JtetemplateGenerated$1.writeTo(test/template.jte:4)")
+                .hasStackTraceContaining("at gg.jte.generated.ondemand.my.JtelayoutGenerated.render(my/layout.jte:2)");
+    }
+
+    @Test
+    void exceptionLineNumber_dollarInTemplateName() {
+        givenTemplate("myGenerated$dir/aGenerated$b.jte", """
+                @param gg.jte.TemplateEngineTest.Model model
+
+                ${model.getThatThrows()}""");
+
+        Throwable throwable = catchThrowable(() -> templateEngine.render("myGenerated$dir/aGenerated$b.jte", model, new StringOutput()));
+
+        assertThat(throwable).hasMessage("Failed to render myGenerated$dir/aGenerated$b.jte, error at myGenerated$dir/aGenerated$b.jte:3");
+    }
+
+    @Test
     void exceptionLineNumber6() {
         givenTemplate("my/model.jte", """
                 @param gg.jte.TemplateEngineTest.Model model
@@ -1492,7 +1609,7 @@ public class TemplateEngineTest {
                 ${model.helloUnknown}""");
 
         thenRenderingFailsWithException()
-                .hasMessageStartingWith("Failed to compile template, error at test/template.jte:4\n")
+                .hasMessageStartingWith("Failed to compile template:\ntest/template.jte:4\n")
                 .hasMessageContaining("cannot find symbol")
                 .hasMessageContaining("model.helloUnknown");
     }
@@ -1502,7 +1619,7 @@ public class TemplateEngineTest {
         givenTemplate("test.jte", "@param gg.jte.TemplateEngineTest.Model model\nThis will not compile!\n${model.helloUnknown}\n!!");
         givenTemplate("@template.test(model)");
         thenRenderingFailsWithException()
-                .hasMessageStartingWith("Failed to compile template, error at test.jte:3\n")
+                .hasMessageStartingWith("Failed to compile template:\ntest.jte:3\n")
                 .hasMessageContaining("cannot find symbol")
                 .hasMessageContaining("model.helloUnknown");
     }
@@ -1519,7 +1636,7 @@ public class TemplateEngineTest {
                 `}""");
         givenTemplate("@template.test(model)");
         thenRenderingFailsWithException()
-                .hasMessageStartingWith("Failed to compile template, error at test.jte:5\n")
+                .hasMessageStartingWith("Failed to compile template:\ntest.jte:5\n")
                 .hasMessageContaining("cannot find symbol")
                 .hasMessageContaining("model.helloUnknown");
     }
@@ -1543,8 +1660,9 @@ public class TemplateEngineTest {
         givenTemplate("test.jte", "@param gg.jte.TemplateEngineTest.Model model\n${model.deprecatedMethod()}\nThis will not compile!\n${model.helloUnknown}\n!!");
         givenTemplate("@template.test(model)");
         thenRenderingFailsWithException()
-                .hasMessageStartingWith("Failed to compile template, error at test.jte:4\n")
+                .hasMessageStartingWith("Failed to compile template:\ntest.jte:2\n")
                 .hasMessageContaining("cannot find symbol")
+                .hasMessageContaining("test.jte:4\n")
                 .hasMessageContaining("model.helloUnknown")
                 .hasMessageContaining("has been deprecated");
     }

@@ -47,17 +47,16 @@ public class Util {
                     capitalizeNextCharacter = true;
                     break;
                 default:
-                    if (allowedCharacter(i, c)) {
+                    if (Character.isJavaIdentifierPart(c)) {
                         builder.append(capitalizeNextCharacter ? Character.toUpperCase(c) : c);
                     }
                     capitalizeNextCharacter = false;
                     break;
             }
         }
+        if (!builder.isEmpty() && !Character.isJavaIdentifierStart(builder.charAt(0))) {
+            builder.insert(0, '_');
+        }
         return builder.toString();
-    }
-
-    private static boolean allowedCharacter(int index, char c) {
-        return index == 0 ? Character.isJavaIdentifierStart(c) : Character.isJavaIdentifierPart(c);
     }
 }

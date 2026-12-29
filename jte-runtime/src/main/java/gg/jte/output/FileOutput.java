@@ -18,7 +18,10 @@ public class FileOutput implements TemplateOutput, Closeable {
     }
 
     public FileOutput(Path file, Charset charset) throws IOException {
-        Files.createDirectories(file.getParent());
+        Path directory = file.getParent();
+        if (directory != null) {
+            Files.createDirectories(directory);
+        }
         writer = Files.newBufferedWriter(file, charset, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.CREATE);
     }
 

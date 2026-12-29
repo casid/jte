@@ -51,64 +51,28 @@ public String view(Model model, HttpServletResponse response) {
 
 You can use it with Spring WebMVC as well as with Spring WebFlux.
 
-## Versioned static resources
+### Error pages
 
-For Spring MVC servlet applications, the starter exposes a `gg.jte.springframework.ResourceUrls`
-helper as the `resources` model attribute during each view render. It uses Spring's
-configured resource resolver chain, including content and fixed version strategies.
-No controller advice or provider injection is needed.
+With Spring WebMVC, the starter resolves error pages from jte templates, following the convention of Spring Boot. For an error with the status `404`, the first of these templates that exists is rendered:
 
-Enable Spring Boot's content version strategy, for example:
+1. `error/404.jte`
+2. `error/4xx.jte` (`error/5xx.jte` for server errors)
 
-```properties linenums="1"
-spring.web.resources.chain.strategy.content.enabled=true
-spring.web.resources.chain.strategy.content.paths=/**
+The response keeps the status of the error. The model contains the error attributes of Spring Boot, for example `status`, `error` and `path`, so you can declare them as parameters:
+
+```html title="src/main/jte/error/404.jte" linenums="1"
+@param int status
+@param String path
+
+<h1>Error ${status}</h1>
+<p>Nothing found at ${path}</p>
 ```
 
-Place your resources in a Spring Boot static resource location, such as
-`src/main/resources/static/css/bundle.css`, and explicitly resolve their URLs:
+If there is no matching template, Spring Boot looks for a static error page (for example `error/404.html` in `static`), as it does without jte.
 
-```html linenums="1"
-@param gg.jte.springframework.ResourceUrls resources
+!!! info
 
-<link href="${resources.url("/css/bundle.css")}" rel="stylesheet" />
-<script type="module" src="${resources.url("/js/bundle.js")}"></script>
-```
-
-With content versioning enabled, Spring resolves these paths to URLs such as
-`/css/bundle-<content-hash>.css`. Literal URLs such as `href="/css/bundle.css"`
-remain literal. `ResourceUrlEncodingFilter` is unnecessary for this helper because
-it resolves URLs directly through Spring MVC's `ResourceUrlProvider`.
-
-Use paths starting with `/`, relative to the MVC resource mappings. The helper adds
-the current context path and, for a DispatcherServlet mapped to a prefix such as
-`/mvc/*`, the servlet prefix to resolved URLs. An input already containing the full
-current context and servlet prefix is also supported without adding it twice.
-Default `/` and prefix servlet mappings are supported; extension servlet mappings
-are outside this helper's scope.
-
-Query strings and fragments are preserved. External URLs, protocol-relative URLs,
-data URLs, fragment-only links and relative paths are returned unchanged. Missing
-resources, unmatched mappings and requests without an MVC resource provider return
-the original URL. With versioning disabled, resolved URLs retain their ordinary
-resource path, with the current context and servlet prefix when applicable.
-
-The helper returns strings, so jte's normal HTML attribute escaping still applies.
-It works with both development compilation and precompiled templates. Pass the
-parameter explicitly to layouts or nested templates that need it:
-
-```html linenums="1"
-@param gg.jte.springframework.ResourceUrls resources
-
-@template.layout(resources = resources)
-```
-
-The receiving `layout.jte` must also declare the `ResourceUrls resources` parameter.
-An existing `resources` model attribute, including a null value, takes precedence;
-the starter does not replace it. The helper is added to a render-local copy of the
-model and stores no current request in a shared view or singleton. It is available
-only through the Spring MVC servlet view integration in `jte-spring-boot-starter-4`,
-not through direct `TemplateEngine.render()` calls or WebFlux views.
+    The file suffix and the template location are the ones of the [configuration](#configuration). Error pages are not resolved from jte templates with Spring WebFlux. If you define your own `ErrorViewResolver` bean, the starter does not register its resolver.
 
 ## Configuration 
 
@@ -130,6 +94,15 @@ If you set `developmentMode = true` the jte [file watcher](hot-reloading.md) wil
 ```properties linenums="1"
 gg.jte.developmentMode=true
 ```
+
+Runtime-compiled templates are written to `jte-classes` relative to the application's working directory by default.
+In the Spring Boot 4 starters, you can set `gg.jte.class-directory` to an absolute or relative path:
+
+```properties linenums="1"
+gg.jte.class-directory=target/jte-classes
+```
+
+This setting applies to both `jte-spring-boot-starter-4` and `jte-spring-boot-starter-4-core`, including Spring WebMVC and WebFlux. It does not configure the Maven or Gradle plugin's precompiled output.
 
 In development mode, you can also set `trimControlStructures = true` which will trim control structures.
 

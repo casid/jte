@@ -47,6 +47,9 @@ Will render this HTML:
 
 jte does not render HTML, CSS and JavaScript comments. You can use the natural comment syntax without worrying about leaking information/data to the outside.
 
+!!! note "Regular expressions in JavaScript"
+    jte does not detect regular expression literals in `#!html <script>` blocks. An escaped slash is fine, as in `#!js /^https?:\/\//`. But an unescaped `//` or `/*` in a character class, as in `#!js /[/*]/`, starts a comment, and a single quote or backtick, as in `#!js /'/`, keeps the comments after it in the output. You can wrap such code in `@raw` and `@endraw`, comments in there are rendered.
+
 ## HTML Escaping { #html-escaping }
 
 Output escaping depends on the [`gg.jte.ContentType`](https://www.javadoc.io/doc/gg.jte/jte-runtime/{{ latest-git-tag }}/gg.jte.runtime/gg/jte/ContentType.html) the engine is created with:
@@ -90,6 +93,37 @@ With `userName` being `#!html "><script>alert('xss')</script>`, the output would
 ```
 
 The quote `"` is escaped with `&#34;` and the attacker cannot escape the attribute.
+
+User output beginning with the `javascript:` or `data:` scheme is omitted from navigation and document URL attributes: `href` on `a`, `area`, and `base`; `action` on `form`; `formaction` on `button` and `input`; and `src` on `iframe`.
+
+User output in the `srcdoc` attribute of an `iframe` is omitted. Browsers parse its decoded value as another HTML document, so escaping it as a regular HTML attribute does not prevent injected markup from executing. Trusted dynamic `srcdoc` content must use the explicit `$unsafe{}` syntax.
+
+### Script blocks
+
+By default, jte rejects content blocks inside `<script>` tags when compiling your template. A content block can contain user input escaped for HTML. Inside a JavaScript string, that input could close the string and run as code.
+
+Write the JavaScript directly in the `<script>` tag so jte can escape values like `${userName}` for JavaScript.
+
+```html linenums="1"
+<script>
+    const userName = '${userName}';
+</script>
+```
+
+#### Allowing content blocks in scripts
+
+If you need to insert trusted content blocks into scripts, you can opt out before compiling your templates. This applies to every template compiled by that engine and keeps the other default HTML checks in place.
+
+Only use this option if you control the script content. Expressions inside a content block can still use HTML escaping, so keep user input out of these blocks.
+
+```java
+templateEngine.setHtmlPolicy(new OwaspHtmlPolicy() {
+    @Override
+    public boolean allowsContent(String tagName) {
+        return "script".equalsIgnoreCase(tagName) || super.allowsContent(tagName);
+    }
+});
+```
 
 ### JavaScript attributes
 

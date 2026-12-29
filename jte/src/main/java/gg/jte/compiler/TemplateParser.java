@@ -38,8 +38,8 @@ public final class TemplateParser {
     private int lastIndex = 0;
     private int lastLineIndex = 0;
     private int lastTrimmedIndex = -1;
+    private int htmlCommentLineEnd = -1;
 
-    private char previousChar;
     private char currentChar;
 
     public TemplateParser(String templateCode, TemplateType type, TemplateParserVisitor visitor, TemplateConfig config) {
@@ -101,7 +101,6 @@ public final class TemplateParser {
         depth = startingDepth;
 
         for (i = startIndex; i < endIndex; ++i) {
-            previousChar = currentChar;
             currentChar = templateCode.charAt(i);
 
             if (!currentMode.isComment() && regionMatches("@import") && isParamOrImportAllowed()) {
@@ -153,7 +152,8 @@ public final class TemplateParser {
             } else if (currentMode == Mode.HtmlComment) {
                 if (regionMatches("-->")) {
                     pop();
-                    lastIndex = i + 1;
+                    lastIndex = htmlCommentLineEnd == -1 ? i + 1 : htmlCommentLineEnd;
+                    htmlCommentLineEnd = -1;
                 }
             } else if (currentMode == Mode.CssComment || currentMode == Mode.JsBlockComment) {
                 if (regionMatches("*/")) {
@@ -188,6 +188,8 @@ public final class TemplateParser {
                     extract(templateCode, lastIndex, i, visitor::onCodeStatement);
                     lastIndex = i + 1;
                 }
+            } else if (currentChar == '\'' && currentMode.isTrackStrings()) {
+                i = getCharacterLiteralEndIndex(i);
             } else if (currentChar == '"' && currentMode.isTrackStrings()) {
                 push(Mode.JavaCodeString);
             } else if (currentChar == '"' && currentMode == Mode.JavaCodeString && (countBefore('\\') % 2 == 0)) {
@@ -217,7 +219,7 @@ public final class TemplateParser {
                     TemplateCallMode previousMode = getPreviousMode(TemplateCallMode.class);
                     extract(templateCode, lastIndex, i, (d, c) -> {
                         if (!StringUtils.isBlank(c)) {
-                            previousMode.params.add(c);
+                            previousMode.params.add(new TemplateParam(c, getCurrentTemplateLine()));
                         }
                     });
                 } else if (currentMode instanceof JavaCodeMode javaCodeMode) {
@@ -260,7 +262,7 @@ public final class TemplateParser {
                 TemplateCallMode previousMode = getPreviousMode(TemplateCallMode.class);
                 extract(templateCode, lastIndex, i, (d, c) -> {
                     if (!StringUtils.isBlank(c)) {
-                        previousMode.params.add(c);
+                        previousMode.params.add(new TemplateParam(c, getCurrentTemplateLine()));
                     }
                 });
                 lastIndex = i + 1;
@@ -340,7 +342,7 @@ public final class TemplateParser {
                 interceptHtmlTags();
             }
 
-            if (currentChar == '\n' && currentMode != Mode.Content) {
+            if (currentChar == '\n') {
                 visitor.onLineFinished();
                 lastLineIndex = i + 1;
             }
@@ -375,6 +377,29 @@ public final class TemplateParser {
             }
         }
         return count;
+    }
+
+    /**
+     * Finds the end of a character literal, so that the quote in '"' does not start a string and the brace in '}' does not close a block.
+     * Any other single quote, for instance in a comment, is left alone.
+     */
+    private int getCharacterLiteralEndIndex(int index) {
+        int j = index + 1;
+        if (j >= endIndex || "'\r\n".indexOf(templateCode.charAt(j)) != -1) {
+            return index;
+        }
+
+        if (templateCode.charAt(j) == '\\') {
+            // Skip the escaped character, and the digits of unicode and octal escapes
+            j += 2;
+            while (j < endIndex && Character.isLetterOrDigit(templateCode.charAt(j))) {
+                ++j;
+            }
+        } else {
+            ++j;
+        }
+
+        return j < endIndex && templateCode.charAt(j) == '\'' ? j : index;
     }
 
     private char nextChar() {
@@ -444,12 +469,11 @@ public final class TemplateParser {
             templateParser.setStartIndex(startIndex);
             templateParser.parse();
         } catch (TemplateParametersCompleteVisitor.Result result) {
-            if (result.complete) {
-                return true;
-            }
+            return result.complete;
         }
 
-        return false;
+        // The parser stopped at something else, for instance at a < in a script, that it takes for a tag without the text before. No params can follow.
+        return true;
     }
 
     private boolean isContentExpressionAllowed() {
@@ -633,8 +657,23 @@ public final class TemplateParser {
     }
 
     private void extractComment(Mode mode, int startIndex) {
+        if (mode == Mode.HtmlComment) {
+            int commentEnd = templateCode.indexOf("-->", startIndex);
+            if (commentEnd != -1 && commentEnd + 3 <= endIndex) {
+                int lineEnd = templateCode.indexOf('\n', commentEnd + 3);
+                if (lineEnd == -1 || lineEnd >= endIndex) {
+                    lineEnd = endIndex;
+                }
+                int commentLineEnd = templateCode.indexOf('\n', startIndex);
+                if ((commentLineEnd == -1 || commentLineEnd > commentEnd)
+                        && templateCode.substring(lastLineIndex, startIndex).isBlank()
+                        && templateCode.substring(commentEnd + 3, lineEnd).isBlank()) {
+                    htmlCommentLineEnd = lineEnd == endIndex ? lineEnd : lineEnd + 1;
+                }
+            }
+        }
         if (paramsComplete || areParamsComplete(startIndex)) {
-            extractTextPart(startIndex, mode);
+            extractTextPart(htmlCommentLineEnd == -1 ? startIndex : lastLineIndex, mode);
         }
         push(mode);
     }
@@ -684,7 +723,8 @@ public final class TemplateParser {
             return false;
         }
 
-        return currentHtmlTag.isScript && !currentHtmlTag.isInStringLiteral() && !currentHtmlTag.isInAttribute();
+        // An escaped slash belongs to a regular expression like /^https?:\/\//
+        return currentHtmlTag.isScript && !currentHtmlTag.isInStringLiteral() && !currentHtmlTag.isInAttribute() && countBefore('\\') % 2 == 0;
     }
 
     private void interceptHtmlTags() {
@@ -739,7 +779,7 @@ public final class TemplateParser {
                     }
                 }
             } else if (currentHtmlTag.attributesProcessed && regionMatches("</")) {
-                if (templateCode.startsWith(currentHtmlTag.name, i + 1)) {
+                if (matchesClosingTag(currentHtmlTag.name, i + 1)) {
                     if (!currentHtmlTag.bodyIgnored) {
                         if (currentHtmlTag.intercepted) {
                             extractTextPart(i - 1, null);
@@ -785,9 +825,12 @@ public final class TemplateParser {
                 } else {
                     outputPrevented = false;
                 }
-            } else if (currentHtmlTag.isStyle || currentHtmlTag.isScript) {
+            } else if (currentHtmlTag.attributesProcessed && (currentHtmlTag.isStyle || currentHtmlTag.isScript)) {
                 handleStringLiterals('\'');
                 handleStringLiterals('"');
+                if (currentHtmlTag.isScript) {
+                    handleStringLiterals('`');
+                }
             }
         }
     }
@@ -796,7 +839,7 @@ public final class TemplateParser {
         if (currentChar == quote && (currentHtmlTag.stringLiteralQuote == 0 || currentHtmlTag.stringLiteralQuote == quote)) {
             if (currentHtmlTag.stringLiteralQuote == 0) {
                 currentHtmlTag.stringLiteralQuote = currentChar;
-            } else if (previousChar != '\\') {
+            } else if (countBefore('\\') % 2 == 0) {
                 currentHtmlTag.stringLiteralQuote = 0;
             }
         }
@@ -834,6 +877,18 @@ public final class TemplateParser {
     private void popHtmlTag() {
         htmlStack.pop();
         currentHtmlTag = htmlStack.peek();
+    }
+
+    private boolean matchesClosingTag(String name, int index) {
+        int afterName = index + name.length();
+        if (afterName >= endIndex || !templateCode.startsWith(name, index)) {
+            return false;
+        }
+        // HTML only treats ASCII whitespace, '/' and '>' as end-tag name delimiters.
+        return switch (templateCode.charAt(afterName)) {
+            case ' ', '\t', '\n', '\f', '\r', '/', '>' -> true;
+            default -> false;
+        };
     }
 
     private String parseHtmlTagName(int index) {
@@ -908,6 +963,8 @@ public final class TemplateParser {
             } else if (closingOutputIndex == -1) {
                 if (c == '}') {
                     closingOutputIndex = j;
+                } else if (c == '\'') {
+                    j = getCharacterLiteralEndIndex(j);
                 }
             } else {
                 return c == quotes;
@@ -1047,7 +1104,7 @@ public final class TemplateParser {
 
     private static class TemplateCallMode implements Mode {
         final StringBuilder name = new StringBuilder();
-        final List<String> params = new ArrayList<>();
+        final List<TemplateParam> params = new ArrayList<>();
 
         @Override
         public boolean isTrackStrings() {
@@ -1064,6 +1121,8 @@ public final class TemplateParser {
             return false;
         }
     }
+
+    public static record TemplateParam(String param, int lineNumber) {}
 
     private static class JavaCodeMode implements Mode {
 

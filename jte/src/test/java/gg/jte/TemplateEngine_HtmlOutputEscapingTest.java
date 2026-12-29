@@ -10,6 +10,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -26,6 +28,97 @@ public class TemplateEngine_HtmlOutputEscapingTest {
 
     MyLocalizer localizer = new MyLocalizer();
     StringOutput output = new StringOutput();
+
+    @Test
+    void scriptBodyRejectsContentAtCompileTime() {
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.Content script
+                <script>${script}</script>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.")
+                .hasMessageContaining("Write JavaScript directly inside the <script> tag instead.")
+                .hasMessageNotContaining("writeScalarValue");
+    }
+
+    @Test
+    void scriptBodyRejectsContentAfterClosingTagPrefix() {
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.Content script
+                <script>const tag = "</scripture>"; const value = "${script}";</script>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.");
+    }
+
+    @Test
+    void scriptBodyRejectsInlineContentWithHelpfulDiagnostic() {
+        codeResolver.givenCode("template.jte", "<script>${@`hello`}</script>");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:1")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.")
+                .hasMessageNotContaining("writeScalarValue");
+    }
+
+    @Test
+    void scriptBodyPreservesUnrelatedCompilerErrors() {
+        codeResolver.givenCode("template.jte", "<script>${missingVariable}</script>");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:1")
+                .hasMessageContaining("missingVariable")
+                .hasMessageNotContaining("Content blocks are not allowed");
+    }
+
+    @Test
+    void customPolicyCanAllowContentInScriptTags() {
+        templateEngine.setHtmlPolicy(new OwaspHtmlPolicy() {
+            @Override
+            public boolean allowsContent(String tagName) {
+                return "script".equalsIgnoreCase(tagName) || super.allowsContent(tagName);
+            }
+        });
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.Content script
+                <script>${script}</script>""");
+
+        Content script = out -> out.writeContent("window.message = 'Hello';");
+        templateEngine.render("template.jte", script, output);
+
+        assertThat(output.toString()).isEqualTo("<script>window.message = 'Hello';</script>");
+    }
+
+    @Test
+    void customPolicyCanRestrictContentInOtherTags() {
+        OwaspHtmlPolicy policy = new OwaspHtmlPolicy();
+        policy.addPolicy(new PolicyGroup() {
+            @Override
+            public boolean allowsContent(String tagName) {
+                return !"style".equals(tagName);
+            }
+        });
+        templateEngine.setHtmlPolicy(policy);
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.Content styles
+                <style>${styles}</style>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.jte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <style> tags.");
+    }
 
     @Test
     void outputEscaping() {
@@ -582,7 +675,7 @@ public class TemplateEngine_HtmlOutputEscapingTest {
 
         templateEngine.render("template.jte", "Hello", output);
 
-        assertThat(output.toString()).isEqualTo("\n\n<span>Test</span>");
+        assertThat(output.toString()).isEqualTo("\n<span>Test</span>");
     }
 
     @Test
@@ -593,6 +686,33 @@ public class TemplateEngine_HtmlOutputEscapingTest {
         templateEngine.render("template.jte", "Hello", output);
 
         assertThat(output.toString()).isEqualTo("\n<!--Comment here with Hello-->\n<span>Test</span>");
+    }
+
+    @Test
+    void htmlComment_onIndentedLine() {
+        codeResolver.givenCode("template.jte", "<p>Before</p>\n  <!-- removed -->  \n<p>After</p>");
+
+        templateEngine.render("template.jte", null, output);
+
+        assertThat(output.toString()).isEqualTo("<p>Before</p>\n<p>After</p>");
+    }
+
+    @Test
+    void htmlComment_inlineRetainsWhitespace() {
+        codeResolver.givenCode("template.jte", "<p>Before</p> <!-- removed --> <p>After</p>");
+
+        templateEngine.render("template.jte", null, output);
+
+        assertThat(output.toString()).isEqualTo("<p>Before</p>  <p>After</p>");
+    }
+
+    @Test
+    void htmlComment_atEndOfFile() {
+        codeResolver.givenCode("template.jte", "<p>Before</p>\n  <!-- removed -->  ");
+
+        templateEngine.render("template.jte", null, output);
+
+        assertThat(output.toString()).isEqualTo("<p>Before</p>\n");
     }
 
     @Test
@@ -683,12 +803,48 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void characterLiteral_attribute() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<a title=\"${hello.indexOf('\"')}\">x</a>");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<a title=\"-1\">x</a>");
+    }
+
+    @Test
+    void characterLiteral_booleanAttribute() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<button disabled=\"${hello.charAt(0) == '}'}\">x</button>");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<button>x</button>");
+    }
+
+    @Test
     void jsComment() {
         codeResolver.givenCode("template.jte", "@param String hello\n<script>// hello\nvar x = 'hello';</script>${hello}");
 
         templateEngine.render("template.jte", "Hello", output);
 
         assertThat(output.toString()).isEqualTo("<script>\nvar x = 'hello';</script>Hello");
+    }
+
+    @Test
+    void jsComment_lessThanAfterComment() {
+        codeResolver.givenCode("template.jte", "<h1>Hello</h1>\n<script>\nx(); // one\nfor (i = 0; i <= 2; i++) y(); // two\n</script>");
+
+        templateEngine.render("template.jte", null, output);
+
+        assertThat(output.toString()).isEqualTo("<h1>Hello</h1>\n<script>\nx(); \nfor (i = 0; i <= 2; i++) y(); \n</script>");
+    }
+
+    @Test
+    void jsComment_lessThanAfterComment_param() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<h1>Hello</h1>\n<script>\nx(); // one\nfor (i = 0; i <= 2; i++) y(); // two\n</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<h1>Hello</h1>\n<script>\nx(); \nfor (i = 0; i <= 2; i++) y(); \n</script>Hello");
     }
 
     @Test
@@ -726,6 +882,114 @@ public class TemplateEngine_HtmlOutputEscapingTest {
         templateEngine.render("template.jte", "Hello", output);
 
         assertThat(output.toString()).isEqualTo("<script>var x = \"// hello, hello\";</script>Hello");
+    }
+
+    @Test
+    void jsComment_templateLiteral() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = `https://example.com/a`; go(x);</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = `https://example.com/a`; go(x);</script>Hello");
+    }
+
+    @Test
+    void jsComment_templateLiteral_output() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>\nconst x = `https://example.com/${hello}`; // secret\ngo(x);</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>\nconst x = `https://example.com/Hello`; \ngo(x);</script>Hello");
+    }
+
+    @Test
+    void jsComment_templateLiteral_blockComment() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = `src/**/*.js`; /* secret */go(x);</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = `src/**/*.js`; go(x);</script>Hello");
+    }
+
+    @Test
+    void jsComment_templateLiteral_quote() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = `it's`; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = `it's`; </script>Hello");
+    }
+
+    @Test
+    void jsComment_templateLiteral_escape() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = `\\`//a`; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = `\\`//a`; </script>Hello");
+    }
+
+    @Test
+    void jsComment_string_escapedBackslash() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = '\\\\'; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = '\\\\'; </script>Hello");
+    }
+
+    @Test
+    void jsComment_regularExpression() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = /^https?:\\/\\//; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = /^https?:\\/\\//; </script>Hello");
+    }
+
+    @Test
+    void jsComment_regularExpression_escapedSlashAndAsterisk() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>const x = /a\\/*b/; /* secret */go(x);</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>const x = /a\\/*b/; go(x);</script>Hello");
+    }
+
+    @Test
+    void jsComment_divisionAfterProperty() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>r = t.of / 2 + '/'; u = 'http://localhost'; // secret\nx = obj.of / 2; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>r = t.of / 2 + '/'; u = 'http://localhost'; \nx = obj.of / 2; </script>Hello");
+    }
+
+    @Test
+    void jsComment_division() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>x = a / b; // it's secret\ny = `//` / ${hello.length()} / 2; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>x = a / b; \ny = `//` / 5 / 2; </script>Hello");
+    }
+
+    @Test
+    void jsComment_quotesInComment() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script>// it's `secret`\nx = `//`; // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script>\nx = `//`; </script>Hello");
+    }
+
+    @Test
+    void jsComment_quoteInAttribute() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<script data-x=\"it's\">x(); // secret</script>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<script data-x=\"it's\">x(); </script>Hello");
     }
 
     @Test
@@ -832,6 +1096,15 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void cssComment_string_escapedBackslash() {
+        codeResolver.givenCode("template.jte", "@param String hello\n<style>a::after{content:'\\\\'}/* secret */</style>${hello}");
+
+        templateEngine.render("template.jte", "Hello", output);
+
+        assertThat(output.toString()).isEqualTo("<style>a::after{content:'\\\\'}</style>Hello");
+    }
+
+    @Test
     void cssComment_string_doubleQuote() {
         codeResolver.givenCode("template.jte", "<style type=\"text/css\">/*This is it!*/.smog::after { content: \"/*cough*/\";/*funny*/}</style>");
 
@@ -930,6 +1203,24 @@ public class TemplateEngine_HtmlOutputEscapingTest {
         templateEngine.render("template.jte", "'); alert('xss", output);
 
         assertThat(output.toString()).isEqualTo("\n<span onclick=\"showName('\\x27); alert(\\x27xss')\">Click me</span>");
+    }
+
+    @Test
+    void eventHandlerEscapesCharacterReferences() {
+        codeResolver.givenCode("template.jte", "@param String name\n<span onclick=\"showName('${name}')\">Click me</span>");
+
+        templateEngine.render("template.jte", "&#39;&apos;&#x27;&quot;A&B", output);
+
+        assertThat(output.toString()).isEqualTo("<span onclick=\"showName('\\x26#39;\\x26apos;\\x26#x27;\\x26quot;A\\x26B')\">Click me</span>");
+    }
+
+    @Test
+    void svgScriptEscapesCharacterReferences() {
+        codeResolver.givenCode("template.jte", "@param String name\n<svg><script>var greeting = 'Hello ${name}';</script></svg>");
+
+        templateEngine.render("template.jte", "&#39;A&B", output);
+
+        assertThat(output.toString()).isEqualTo("<svg><script>var greeting = 'Hello \\x26#39;A\\x26B';</script></svg>");
     }
 
     @Test
@@ -1185,6 +1476,60 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void javascriptUrl_asciiTabOrNewlineWithinScheme() {
+        codeResolver.givenCode("template.jte", "@param String url\n<a href=\"${url}\">Click me!</a>");
+
+        templateEngine.render("template.jte", "java\tscr\nip\rt:alert(1)", output);
+
+        assertThat(output.toString()).isEqualTo("<a href=\"\">Click me!</a>");
+    }
+
+    @Test
+    void javascriptUrl_mixedCaseAttribute() {
+        codeResolver.givenCode("template.jte", "@param String url\n<a HreF=\"${url}\">Click me!</a>");
+
+        templateEngine.render("template.jte", "javascript:alert(1)", output);
+
+        assertThat(output.toString()).isEqualTo("<a HreF=\"\">Click me!</a>");
+    }
+
+    @Test
+    void javascriptUrl_otherUrlAttributes() {
+        codeResolver.givenCode("template.jte", "@param String url\n<iframe src=\"${url}\"></iframe><form action=\"${url}\"></form><button formaction=\"${url}\"></button><input type=\"submit\" formaction=\"${url}\"><area href=\"${url}\"><base href=\"${url}\">");
+
+        templateEngine.render("template.jte", "javascript:alert(1)", output);
+
+        assertThat(output.toString()).isEqualTo("<iframe src=\"\"></iframe><form action=\"\"></form><button formaction=\"\"></button><input type=\"submit\" formaction=\"\"><area href=\"\"><base href=\"\">");
+    }
+
+    @Test
+    void dataUrl() {
+        codeResolver.givenCode("template.jte", "@param String url\n<a href=\"${url}\">Click me!</a><img src=\"${url}\">");
+
+        templateEngine.render("template.jte", "data:text/html,<script>alert(1)</script>", output);
+
+        assertThat(output.toString()).isEqualTo("<a href=\"\">Click me!</a><img src=\"data:text/html,&lt;script>alert(1)&lt;/script>\">");
+    }
+
+    @Test
+    void iframeSrcdoc() {
+        codeResolver.givenCode("template.jte", "@param String doc\n<iframe srcdoc=\"${doc}\"></iframe>");
+
+        templateEngine.render("template.jte", "<script>document.title=\"pwned\"</script>", output);
+
+        assertThat(output.toString()).isEqualTo("<iframe srcdoc=\"\"></iframe>");
+    }
+
+    @Test
+    void iframeSrcdoc_unsafeAllowsTrustedContent() {
+        codeResolver.givenCode("template.jte", "@param String doc\n<iframe srcdoc=\"$unsafe{doc}\"></iframe>");
+
+        templateEngine.render("template.jte", "<script>document.title='trusted'</script>", output);
+
+        assertThat(output.toString()).isEqualTo("<iframe srcdoc=\"<script>document.title='trusted'</script>\"></iframe>");
+    }
+
+    @Test
     void tagCallInScript() {
         codeResolver.givenCode("tag/snippet.jte", "var x = y;");
         codeResolver.givenCode("template.jte", "@param String ignored\n<script>\nfunction() {\n@template.tag.snippet()\n}\n</script>");
@@ -1378,21 +1723,30 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
-    void templateStringInJavaScriptAttribute_backtick() {
-        codeResolver.givenCode("template.jte", "@param String p\n<span onClick=\"console.log(`${p}`)\">foo</span>");
+    void templateStringInJavaScriptBlock_mixedCaseTag() {
+        codeResolver.givenCode("template.jte", "@param String p\n<ScrIpt>window.someVariable = `${p}`;</ScrIpt>");
 
         templateEngine.render("template.jte", "` + alert(`xss`) + `", output);
 
-        assertThat(output.toString()).isEqualTo("<span onClick=\"console.log(`\\x60 + alert(\\x60xss\\x60) + \\x60`)\">foo</span>");
+        assertThat(output.toString()).isEqualTo("<ScrIpt>window.someVariable = `\\` + alert(\\`xss\\`) + \\``;</ScrIpt>");
+    }
+
+    @Test
+    void templateStringInJavaScriptAttribute_backtick() {
+        codeResolver.givenCode("template.jte", "@param String p\n<span OnClick=\"console.log(`${p}`)\">foo</span>");
+
+        templateEngine.render("template.jte", "` + alert(`xss`) + `", output);
+
+        assertThat(output.toString()).isEqualTo("<span OnClick=\"console.log(`\\x60 + alert(\\x60xss\\x60) + \\x60`)\">foo</span>");
     }
 
     @Test
     void templateStringInJavaScriptAttribute_dollar() {
-        codeResolver.givenCode("template.jte", "@param String p\n<span onClick=\"console.log(`${p}`)\">foo</span>");
+        codeResolver.givenCode("template.jte", "@param String p\n<span OnClick=\"console.log(`${p}`)\">foo</span>");
 
         templateEngine.render("template.jte", "${secret}", output);
 
-        assertThat(output.toString()).isEqualTo("<span onClick=\"console.log(`\\x24{secret}`)\">foo</span>");
+        assertThat(output.toString()).isEqualTo("<span OnClick=\"console.log(`\\x24{secret}`)\">foo</span>");
     }
 
     @Test
@@ -1662,6 +2016,19 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void localization_number() {
+        codeResolver.givenCode("template.jte", """
+                @param gg.jte.TemplateEngine_HtmlOutputEscapingTest.MyLocalizer localizer
+                @param java.math.BigDecimal price
+                @param java.math.BigInteger count
+                <span alt="${localizer.localize("number", price, count)}">${localizer.localize("number", price, count)}</span>""");
+
+        templateEngine.render("template.jte", TemplateUtils.toMap("localizer", localizer, "price", new BigDecimal("9.99"), "count", BigInteger.TEN), output);
+
+        assertThat(output.toString()).isEqualTo("<span alt=\"Price: 9.99, count: 10\">Price: 9.99, count: 10</span>");
+    }
+
+    @Test
     void localization_unsupportedType() {
         codeResolver.givenCode("template.jte", """
                 @param gg.jte.TemplateEngine_HtmlOutputEscapingTest.MyLocalizer localizer
@@ -1896,6 +2263,7 @@ public class TemplateEngine_HtmlOutputEscapingTest {
                 "bad-pattern", "Hello {foo}",
                 "all-primitives", "boolean: {0}, byte: {1}, short: {2}, int: {3}, long: {4}, float: {5}, double: {6}, char: {7}",
                 "enum", "Content type is: {0}",
+                "number", "Price: {0}, count: {1}",
                 "quotes", "This is a key with \"quotes\"",
                 "quotes-params", "This is a key with \"quotes\" and params <i>\"{0}\"</i>, <b>\"{1}\"</b>, \"{2}\"...",
                 "empty", "",

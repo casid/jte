@@ -62,6 +62,24 @@ public class TemplateEngineTest {
 
     @ParameterizedTest
     @MethodSource("templates")
+    void subExceptionLineNumber2(gg.jte.generated.precompiled.Templates templates) {
+        Throwable cause = catchThrowable(() -> templates.subExceptionLineNumber2(model).render());
+        assertThat(cause).isInstanceOf(TemplateException.class)
+            .hasCauseInstanceOf(NullPointerException.class)
+                .hasMessage("Failed to render sub/exceptionLineNumber2.jte, error at sub/exceptionLineNumber2.jte:5");
+    }
+
+    @ParameterizedTest
+    @MethodSource("templates")
+    void exceptionLineNumberContentBlock(gg.jte.generated.precompiled.Templates templates) {
+        Throwable cause = catchThrowable(() -> templates.exceptionLineNumberContentBlock(model).render());
+        assertThat(cause).isInstanceOf(TemplateException.class)
+            .hasCauseInstanceOf(NullPointerException.class)
+                .hasMessage("Failed to render exceptionLineNumberContentBlock.jte, error at exceptionLineNumberContentBlock.jte:6");
+    }
+
+    @ParameterizedTest
+    @MethodSource("templates")
     void unusedTag(gg.jte.generated.precompiled.Templates templates) {
         String output = templates.tagUnused("One", "Two").render();
         assertThat(output).isEqualTo("One is One, two is Two.");
@@ -93,5 +111,12 @@ public class TemplateEngineTest {
         Class<? extends Templates> clazz = templates.getClass();
         Annotation[] annotations = clazz.getDeclaredAnnotations();
         assertThat(annotations).anyMatch(a -> a instanceof Dummy);
+    }
+
+    @ParameterizedTest
+    @MethodSource("templates")
+    void leadingDigitTemplateName(Templates templates) {
+        String output = templates._404().render();
+        assertThat(output).isEqualTo("Not Found");
     }
 }

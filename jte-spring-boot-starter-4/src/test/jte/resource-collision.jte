@@ -1,3 +1,0 @@
-@param String resources
-
-${resources}

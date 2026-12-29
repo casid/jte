@@ -30,6 +30,76 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     StringOutput output = new StringOutput();
 
     @Test
+    void scriptBodyRejectsContentAtCompileTime() {
+        codeResolver.givenCode("template.kte", """
+                @param script:gg.jte.Content
+                <script>${script}</script>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.kte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.kte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.")
+                .hasMessageContaining("Write JavaScript directly inside the <script> tag instead.")
+                .hasMessageNotContaining("writeScalarValue");
+    }
+
+    @Test
+    void scriptBodyRejectsContentAfterClosingTagPrefix() {
+        codeResolver.givenCode("template.kte", """
+                @param script:gg.jte.Content
+                <script>const tag = "</scripture>"; const value = "${script}";</script>""");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.kte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.kte:2")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.");
+    }
+
+    @Test
+    void scriptBodyRejectsInlineContentWithHelpfulDiagnostic() {
+        codeResolver.givenCode("template.kte", "<script>${@`hello`}</script>");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.kte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.kte:1")
+                .hasMessageContaining("Content blocks are not allowed inside <script> tags.")
+                .hasMessageNotContaining("writeScalarValue");
+    }
+
+    @Test
+    void scriptBodyPreservesUnrelatedCompilerErrors() {
+        codeResolver.givenCode("template.kte", "<script>${missingVariable}</script>");
+
+        Throwable error = catchThrowable(() -> templateEngine.prepareForRendering("template.kte"));
+
+        assertThat(error).isInstanceOf(TemplateException.class)
+                .hasMessageContaining("template.kte:1")
+                .hasMessageContaining("missingVariable")
+                .hasMessageNotContaining("Content blocks are not allowed");
+    }
+
+    @Test
+    void customPolicyCanAllowContentInScriptTags() {
+        templateEngine.setHtmlPolicy(new OwaspHtmlPolicy() {
+            @Override
+            public boolean allowsContent(String tagName) {
+                return "script".equalsIgnoreCase(tagName) || super.allowsContent(tagName);
+            }
+        });
+        codeResolver.givenCode("template.kte", """
+                @param script:gg.jte.Content
+                <script>${script}</script>""");
+
+        Content script = out -> out.writeContent("window.message = 'Hello';");
+        templateEngine.render("template.kte", script, output);
+
+        assertThat(output.toString()).isEqualTo("<script>window.message = 'Hello';</script>");
+    }
+
+    @Test
     void outputEscaping() {
         codeResolver.givenCode("template.kte",
                 """
@@ -529,7 +599,7 @@ public class TemplateEngine_HtmlOutputEscapingTest {
 
         templateEngine.render("template.kte", "Hello", output);
 
-        assertThat(output.toString()).isEqualTo("\n\n<span>Test</span>");
+        assertThat(output.toString()).isEqualTo("\n<span>Test</span>");
     }
 
     @Test
@@ -1089,6 +1159,78 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void javascriptUrl_asciiTabOrNewlineWithinScheme() {
+        codeResolver.givenCode("template.kte", "@param url:String\n<a href=\"${url}\">Click me!</a>");
+
+        templateEngine.render("template.kte", "java\tscr\nip\rt:alert(1)", output);
+
+        assertThat(output.toString()).isEqualTo("<a href=\"\">Click me!</a>");
+    }
+
+    @Test
+    void javascriptUrl_mixedCaseAttribute() {
+        codeResolver.givenCode("template.kte", "@param url:String\n<a HreF=\"${url}\">Click me!</a>");
+
+        templateEngine.render("template.kte", "javascript:alert(1)", output);
+
+        assertThat(output.toString()).isEqualTo("<a HreF=\"\">Click me!</a>");
+    }
+
+    @Test
+    void javascriptUrl_otherUrlAttributes() {
+        codeResolver.givenCode("template.kte", "@param url:String\n<iframe src=\"${url}\"></iframe><form action=\"${url}\"></form><button formaction=\"${url}\"></button><input type=\"submit\" formaction=\"${url}\"><area href=\"${url}\"><base href=\"${url}\">");
+
+        templateEngine.render("template.kte", "javascript:alert(1)", output);
+
+        assertThat(output.toString()).isEqualTo("<iframe src=\"\"></iframe><form action=\"\"></form><button formaction=\"\"></button><input type=\"submit\" formaction=\"\"><area href=\"\"><base href=\"\">");
+    }
+
+    @Test
+    void dataUrl() {
+        codeResolver.givenCode("template.kte", "@param url:String\n<a href=\"${url}\">Click me!</a><img src=\"${url}\">");
+
+        templateEngine.render("template.kte", "data:text/html,<script>alert(1)</script>", output);
+
+        assertThat(output.toString()).isEqualTo("<a href=\"\">Click me!</a><img src=\"data:text/html,&lt;script>alert(1)&lt;/script>\">");
+    }
+
+    @Test
+    void iframeSrcdoc() {
+        codeResolver.givenCode("template.kte", "@param doc:String\n<iframe srcdoc=\"${doc}\"></iframe>");
+
+        templateEngine.render("template.kte", "<script>document.title=\"pwned\"</script>", output);
+
+        assertThat(output.toString()).isEqualTo("<iframe srcdoc=\"\"></iframe>");
+    }
+
+    @Test
+    void iframeSrcdoc_unsafeAllowsTrustedContent() {
+        codeResolver.givenCode("template.kte", "@param doc:String\n<iframe srcdoc=\"$unsafe{doc}\"></iframe>");
+
+        templateEngine.render("template.kte", "<script>document.title='trusted'</script>", output);
+
+        assertThat(output.toString()).isEqualTo("<iframe srcdoc=\"<script>document.title='trusted'</script>\"></iframe>");
+    }
+
+    @Test
+    void templateStringInJavaScriptBlock_mixedCaseTag() {
+        codeResolver.givenCode("template.kte", "@param p:String\n<ScrIpt>window.someVariable = `${p}`;</ScrIpt>");
+
+        templateEngine.render("template.kte", "` + alert(`xss`) + `", output);
+
+        assertThat(output.toString()).isEqualTo("<ScrIpt>window.someVariable = `\\` + alert(\\`xss\\`) + \\``;</ScrIpt>");
+    }
+
+    @Test
+    void templateStringInJavaScriptAttribute_mixedCaseName() {
+        codeResolver.givenCode("template.kte", "@param p:String\n<span OnClick=\"console.log(`${p}`)\">foo</span>");
+
+        templateEngine.render("template.kte", "${secret}", output);
+
+        assertThat(output.toString()).isEqualTo("<span OnClick=\"console.log(`\\x24{secret}`)\">foo</span>");
+    }
+
+    @Test
     void tagCallInScript() {
         codeResolver.givenCode("tag/snippet.kte", "var x = y;");
         codeResolver.givenCode("template.kte", "@param ignored:String\n<script>\nfunction() {\n@template.tag.snippet()\n}\n</script>");
@@ -1499,7 +1641,7 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     @Nested
     class DynamicAttributesForHotwire {
 
-        class HotwireHtmlPolicy extends PolicyGroup {
+        static class HotwireHtmlPolicy extends PolicyGroup {
             HotwireHtmlPolicy() {
                 addPolicy(new PreventUppercaseTagsAndAttributes());
                 addPolicy(new PreventOutputInTagsAndAttributes(false));

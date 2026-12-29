@@ -102,7 +102,6 @@ jobs:
         with:
           distribution: 'graalvm-community'
           java-version: ${{ matrix.java_version }}
-          components: 'native-image'
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: 'maven'
       - uses: ./.github/gradle-cache

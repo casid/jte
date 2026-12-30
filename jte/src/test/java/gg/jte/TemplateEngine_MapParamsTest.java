@@ -4,6 +4,7 @@ import gg.jte.output.StringOutput;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,6 +28,64 @@ public class TemplateEngine_MapParamsTest {
         whenTemplateIsRendered("page.jte");
 
         thenOutputIs("One: Hello, two: 42");
+    }
+
+    @Test
+    void template_skipsDefaultWhenParameterIsProvided() {
+        givenTemplateWithDefaultTitle();
+        params.put("items", List.of());
+        params.put("title", "Manual");
+
+        whenTemplateIsRendered("page.jte");
+
+        thenOutputIs("Title: Manual");
+    }
+
+    @Test
+    void template_usesDefaultWhenParameterIsMissing() {
+        givenTemplateWithDefaultTitle();
+        params.put("items", List.of("A"));
+
+        whenTemplateIsRendered("page.jte");
+
+        thenOutputIs("Title: A");
+    }
+
+    @Test
+    void template_skipsDefaultWhenParameterIsExplicitlyNull() {
+        givenTemplateWithDefaultTitle();
+        params.put("items", List.of());
+        params.put("title", null);
+
+        whenTemplateIsRendered("page.jte");
+
+        thenOutputIs("Title: ");
+    }
+
+    @Test
+    void template_defaultPrimitiveParameters() {
+        givenTemplate("page.jte", """
+                @param int firstParam = 1
+                @param int secondParam = 2
+                One: ${firstParam}, two: ${secondParam}""");
+        params.put("firstParam", 0);
+
+        whenTemplateIsRendered("page.jte");
+
+        thenOutputIs("One: 0, two: 2");
+    }
+
+    @Test
+    void template_defaultContentBlocks() {
+        givenTemplate("page.jte", """
+                @param gg.jte.Content header = @`Default header`
+                @param gg.jte.Content footer = @`Default footer`
+                ${header}, ${footer}""");
+        params.put("header", (Content) output -> output.writeContent("Custom header"));
+
+        whenTemplateIsRendered("page.jte");
+
+        thenOutputIs("Custom header, Default footer");
     }
 
     @Test
@@ -186,6 +245,13 @@ public class TemplateEngine_MapParamsTest {
         whenTemplateIsRendered("layout/page.jte");
 
         thenOutputIs("Hello jte <p>content</p>, <p>footer</p>");
+    }
+
+    private void givenTemplateWithDefaultTitle() {
+        givenTemplate("page.jte", """
+                @param java.util.List<String> items
+                @param String title = items.get(0)
+                Title: ${title}""");
     }
 
     @SuppressWarnings("SameParameterValue")

@@ -142,7 +142,7 @@ public class JavaCodeGenerator implements CodeGenerator {
             javaCode.setCurrentTemplateLine(parameter.templateLine);
             javaCode.append("\t\t").appendTemplateContent(parameter.type).append(" ").appendTemplateContent(parameter.name).append(" = (").appendTemplateContent(parameter.type);
             if (parameter.defaultValue != null) {
-                javaCode.append(")params.getOrDefault(\"").appendTemplateContent(parameter.name).append("\", ");
+                javaCode.append(")(params.containsKey(\"").appendTemplateContent(parameter.name).append("\") ? params.get(\"").appendTemplateContent(parameter.name).append("\") : ");
                 writeJavaCodeWithContentSupport(0, parameter.templateLine, parameter.defaultValue);
                 javaCode.append(");\n");
             } else {

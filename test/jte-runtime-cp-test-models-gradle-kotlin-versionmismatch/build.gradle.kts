@@ -3,7 +3,7 @@
 // and the minimum Kotlin version in docs/kotlin.md.
 plugins {
     id("org.jetbrains.kotlin.jvm") version "2.3.21"
-    id("gg.jte.gradle") version("3.3.1")
+    id("gg.jte.gradle") version("3.3.2-SNAPSHOT")
 }
 
 repositories {
@@ -18,16 +18,16 @@ tasks.withType<Test> {
 }
 
 dependencies {
-    implementation("gg.jte:jte-runtime:3.3.1")
-    implementation("gg.jte:jte-models-runtime:3.3.1")
-    implementation("gg.jte:jte-kotlin:3.3.1")
+    implementation("gg.jte:jte-runtime:3.3.2-SNAPSHOT")
+    implementation("gg.jte:jte-models-runtime:3.3.2-SNAPSHOT")
+    implementation("gg.jte:jte-kotlin:3.3.2-SNAPSHOT")
     implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.3.21")
 
     testImplementation("org.assertj:assertj-core:3.23.1")
     testImplementation("org.junit.jupiter:junit-jupiter:5.6.2")
 
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:5.6.2")
-    jteGenerate("gg.jte:jte-models:3.3.1")
+    jteGenerate("gg.jte:jte-models:3.3.2-SNAPSHOT")
 }
 
 jte {

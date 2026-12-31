@@ -1241,6 +1241,16 @@ public class TemplateEngine_HtmlOutputEscapingTest {
     }
 
     @Test
+    void tagCallInAttributeValue() {
+        codeResolver.givenCode("tag/display.kte", "@param value:String\n${value}");
+        codeResolver.givenCode("template.kte", "@param x:String\n<input value=\"@template.tag.display(value = x)\">");
+
+        Throwable throwable = catchThrowable(() -> templateEngine.prepareForRendering("template.kte"));
+
+        assertThat(throwable).isInstanceOf(TemplateException.class).hasMessage("Failed to compile template.kte, error at line 2: Template calls in HTML attribute values are not allowed.");
+    }
+
+    @Test
     void layoutCallInScript() {
         codeResolver.givenCode("layout/snippet.kte", "var x = y;");
         codeResolver.givenCode("template.kte", "@param String ignored\n<script>\nfunction() {\n@template.layout.snippet()\n}\n</script>");

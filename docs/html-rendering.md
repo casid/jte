@@ -98,6 +98,21 @@ User output beginning with the `javascript:` or `data:` scheme is omitted from n
 
 User output in the `srcdoc` attribute of an `iframe` is omitted. Browsers parse its decoded value as another HTML document, so escaping it as a regular HTML attribute does not prevent injected markup from executing. Trusted dynamic `srcdoc` content must use the explicit `$unsafe{}` syntax.
 
+### Template calls
+
+You can use `@template` calls in regular HTML tag bodies. jte compiles each template separately and determines how to escape its output from the markup in that template alone.
+
+With `ContentType.Html`, jte rejects template calls in attribute values and inside `<script>` and `<style>` blocks at compile time. The default HTML policy also rejects calls in attribute names.
+
+To reuse a script or stylesheet, put the entire `<script>` or `<style>` element in the called template, including the opening and closing tags.
+
+For an attribute value, wrap the call in a content block and output it with `${}`. This lets jte escape the entire result for the attribute, even when you mix it with literal text.
+
+```html linenums="1"
+!{var title = @`@template.tag.title(name = userName)`;}
+<div data-title="${title}"></div>
+```
+
 ### Script blocks
 
 By default, jte rejects content blocks inside `<script>` tags when compiling your template. A content block can contain user input escaped for HTML. Inside a JavaScript string, that input could close the string and run as code.

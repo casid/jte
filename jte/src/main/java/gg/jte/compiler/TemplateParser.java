@@ -246,8 +246,13 @@ public final class TemplateParser {
                     lastIndex = i + 1;
                     push(Mode.Text);
                 } else if (currentMode instanceof TemplateCallMode templateCallMode) {
-                    if (contentType == ContentType.Html && currentHtmlTag != null && currentHtmlTag.innerTagsIgnored) {
-                        visitor.onError("Template calls in <" + currentHtmlTag.name + "> blocks are not allowed.");
+                    if (contentType == ContentType.Html && currentHtmlTag != null) {
+                        if (currentHtmlTag.innerTagsIgnored) {
+                            visitor.onError("Template calls in <" + currentHtmlTag.name + "> blocks are not allowed.");
+                        } else if (currentHtmlTag.isInAttributeString()) {
+                            // A separately compiled template cannot inherit the caller's attribute escaping context.
+                            visitor.onError("Template calls in HTML attribute values are not allowed.");
+                        }
                     }
 
                     extract(templateCode, lastIndex, i, (d, c) -> visitor.onTemplateCall(d, templateCallMode.name.toString(), templateCallMode.params));

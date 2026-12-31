@@ -1539,6 +1539,67 @@ public class TemplateEngine_HtmlOutputEscapingTest {
         assertThat(throwable).isInstanceOf(TemplateException.class).hasMessage("Failed to compile template.jte, error at line 4: Template calls in <script> blocks are not allowed.");
     }
 
+    @Test
+    void tagCallInDoubleQuotedAttributeValue() {
+        assertTemplateCallInAttributeRejected("<input value=\"@template.tag.display(value = x)\">");
+    }
+
+    @Test
+    void tagCallInSingleQuotedAttributeValue() {
+        assertTemplateCallInAttributeRejected("<input value='@template.tag.display(value = x)'>");
+    }
+
+    @Test
+    void tagCallAfterTextInAttributeValue() {
+        assertTemplateCallInAttributeRejected("<div title=\"Hello @template.tag.display(value = x)\"></div>");
+    }
+
+    @Test
+    void tagCallInConditionalAttributeValue() {
+        assertTemplateCallInAttributeRejected("<div title=\"@if(x != null)@template.tag.display(value = x)@endif\"></div>");
+    }
+
+    @Test
+    void tagCallInHref() {
+        assertTemplateCallInAttributeRejected("<a href=\"@template.tag.display(value = x)\">Link</a>");
+    }
+
+    @Test
+    void tagCallInJavaScriptAttribute() {
+        assertTemplateCallInAttributeRejected("<button onclick=\"go('@template.tag.display(value = x)')\">Go</button>");
+    }
+
+    private void assertTemplateCallInAttributeRejected(String html) {
+        codeResolver.givenCode("tag/display.jte", "@param String value\n${value}");
+        codeResolver.givenCode("template.jte", "@param String x\n" + html);
+
+        Throwable throwable = catchThrowable(() -> templateEngine.prepareForRendering("template.jte"));
+
+        assertThat(throwable).isInstanceOf(TemplateException.class).hasMessage("Failed to compile template.jte, error at line 2: Template calls in HTML attribute values are not allowed.");
+    }
+
+    @Test
+    void tagCallInAttributeValue_viaContent() {
+        codeResolver.givenCode("tag/display.jte", "@param String value\n${value}");
+        codeResolver.givenCode("template.jte", """
+                @param String x
+                !{var content = @`@template.tag.display(value = x)`;}<div title="${content}"></div>""");
+
+        templateEngine.render("template.jte", "x\" onfocus=\"alert(1)", output);
+
+        assertThat(output.toString()).isEqualTo("<div title=\"x&#34; onfocus=&#34;alert(1)\"></div>");
+    }
+
+    @Test
+    void tagCallInTagBody_afterAttribute() {
+        codeResolver.givenCode("tag/display.jte", "@param String value\n${value}");
+        codeResolver.givenCode("template.jte", "@param String x\n<div title=\"${x}\">@template.tag.display(value = x)</div>");
+
+        templateEngine.render("template.jte", "a", output);
+
+        assertThat(output.toString()).isEqualTo("<div title=\"a\">a</div>");
+    }
+
     @SuppressWarnings("ConstantConditions")
     @Test
     void customPolicy_null() {

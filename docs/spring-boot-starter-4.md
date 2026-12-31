@@ -74,6 +74,61 @@ If there is no matching template, Spring Boot looks for a static error page (for
 
     The file suffix and the template location are the ones of the [configuration](#configuration). Error pages are not resolved from jte templates with Spring WebFlux. If you define your own `ErrorViewResolver` bean, the starter does not register its resolver.
 
+### Versioned static resources
+
+Spring Boot can serve static resources under versioned URLs, for example with a hash of their content:
+
+```properties linenums="1"
+spring.web.resources.chain.strategy.content.enabled=true
+spring.web.resources.chain.strategy.content.paths=/**
+```
+
+With Spring WebMVC and such a version strategy, the starter registers Spring's `ResourceUrlEncodingFilter`, unless your application already has one. `HttpServletResponse.encodeURL()` then returns the versioned URL of a static resource. URLs written literally in a template are not changed.
+
+To use it, pass the response to your templates:
+
+```java linenums="1"
+@ControllerAdvice
+public class ResponseAdvice {
+    @ModelAttribute("response")
+    public HttpServletResponse response(HttpServletResponse response) {
+        return response;
+    }
+}
+```
+
+```html linenums="1"
+@param jakarta.servlet.http.HttpServletResponse response
+
+<link href="${response.encodeURL("/css/bundle.css")}" rel="stylesheet" />
+```
+
+This renders a URL like `/css/bundle-<md5>.css`. If there is no such resource, the URL is not versioned.
+
+If you don't want to pass the response through layouts and nested templates, use a static helper instead:
+
+```java linenums="1"
+package com.example.demo;
+
+public class StaticResources {
+    public static String resourceUrl(String path) {
+        var attributes = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
+        return attributes.getResponse().encodeURL(attributes.getRequest().getContextPath() + path);
+    }
+}
+```
+
+```html linenums="1"
+@import static com.example.demo.StaticResources.resourceUrl
+
+<link href="${resourceUrl("/css/bundle.css")}" rel="stylesheet" />
+```
+
+!!! warning
+
+    - `encodeURL()` expects the full path. If your application has a context path (`server.servlet.context-path`) or a servlet path (`spring.mvc.servlet.path`), the URL must start with it, otherwise it is not versioned. The static helper above adds the context path.
+    - `encodeURL()` is also used for session tracking. The servlet container may append the session ID to the URL (`;jsessionid=...`) on the request that creates the session. Set `server.servlet.session.tracking-modes=cookie` to prevent this. With the default configuration of Spring Security, the session ID is not appended.
+
 ## Configuration 
 
 By default, the template files are expected in `src/main/jte`, You can also set the templateSuffix of your jte templates

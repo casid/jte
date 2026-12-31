@@ -164,6 +164,18 @@ public class TemplateEngineTest {
     }
 
     @Test
+    void condition_elseFollowedByTextStartingWithI() {
+        givenTemplate("@if(model.x == 42)active@elseif(model.x == 43)idle@elseinactive@endif");
+
+        model.x = 42;
+        thenOutputIs("active");
+        model.x = 43;
+        thenOutputIs("idle");
+        model.x = 12;
+        thenOutputIs("inactive");
+    }
+
+    @Test
     void condition_elseif() {
         givenTemplate("""
                 @if (model.x == 42)\
@@ -348,6 +360,13 @@ public class TemplateEngineTest {
                 @endfor\
                 """);
         thenOutputIs("Empty");
+    }
+
+    @Test
+    void loopElse_followedByTextStartingWithI() {
+        model.array = new int[]{};
+        givenTemplate("@for(i in model.array)${i}@elseitems missing@endfor");
+        thenOutputIs("items missing");
     }
 
     @Test

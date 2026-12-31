@@ -271,7 +271,7 @@ public final class TemplateParser {
                     }
                 });
                 lastIndex = i + 1;
-            } else if (currentMode == Mode.Text && regionMatches("@else") && nextChar() != 'i') {
+            } else if (currentMode == Mode.Text && regionMatches("@else") && !templateCode.startsWith("if", i + 1)) {
                 extractTextPart(i - 4, Mode.ConditionElse);
                 lastIndex = i + 1;
 

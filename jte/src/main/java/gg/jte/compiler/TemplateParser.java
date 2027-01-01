@@ -7,6 +7,7 @@ import gg.jte.html.HtmlPolicyException;
 import gg.jte.runtime.StringUtils;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 public final class TemplateParser {
     private final String templateCode;
@@ -219,7 +220,7 @@ public final class TemplateParser {
                     TemplateCallMode previousMode = getPreviousMode(TemplateCallMode.class);
                     extract(templateCode, lastIndex, i, (d, c) -> {
                         if (!StringUtils.isBlank(c)) {
-                            previousMode.params.add(new TemplateParam(c, getCurrentTemplateLine()));
+                            previousMode.addParam(c, getCurrentTemplateLine());
                         }
                     });
                 } else if (currentMode instanceof JavaCodeMode javaCodeMode) {
@@ -267,7 +268,7 @@ public final class TemplateParser {
                 TemplateCallMode previousMode = getPreviousMode(TemplateCallMode.class);
                 extract(templateCode, lastIndex, i, (d, c) -> {
                     if (!StringUtils.isBlank(c)) {
-                        previousMode.params.add(new TemplateParam(c, getCurrentTemplateLine()));
+                        previousMode.addParam(c, getCurrentTemplateLine());
                     }
                 });
                 lastIndex = i + 1;
@@ -1108,8 +1109,26 @@ public final class TemplateParser {
     }
 
     private static class TemplateCallMode implements Mode {
+        private static final Pattern NAMED_PARAM = Pattern.compile("\\s*[\\w$]+\\s*=(?!=)");
         final StringBuilder name = new StringBuilder();
         final List<TemplateParam> params = new ArrayList<>();
+
+        void addParam(String param, int templateLine) {
+            if (!params.isEmpty() && !NAMED_PARAM.matcher(param).lookingAt()) {
+                // A comma between type arguments, like in new HashMap<String, String>(), does not end a named param
+                String previous = params.get(params.size() - 1).param();
+                if (NAMED_PARAM.matcher(previous).lookingAt() && count(previous, '<') > count(previous, '>')) {
+                    params.set(params.size() - 1, new TemplateParam(previous + "," + param, templateLine));
+                    return;
+                }
+            }
+
+            params.add(new TemplateParam(param, templateLine));
+        }
+
+        private static long count(String s, char c) {
+            return s.chars().filter(x -> x == c).count();
+        }
 
         @Override
         public boolean isTrackStrings() {

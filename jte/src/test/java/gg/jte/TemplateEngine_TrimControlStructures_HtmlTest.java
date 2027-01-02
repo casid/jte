@@ -458,6 +458,29 @@ public class TemplateEngine_TrimControlStructures_HtmlTest {
                         </head>""");
     }
 
+    @Test
+    void emptyLineAfterControlStructure() {
+        givenTemplate(
+                """
+                        <ul>
+                            @for(var name : java.util.List.of("a", "b"))
+                                <li>${name}</li>
+                            @endfor
+
+                            <li>last</li>
+                        </ul>
+                        """);
+        thenOutputIs(
+                """
+                        <ul>
+                            <li>a</li>
+                            <li>b</li>
+
+                            <li>last</li>
+                        </ul>
+                        """);
+    }
+
     private void givenTag(String name, String code) {
         dummyCodeResolver.givenCode("tag/" + name, code);
     }

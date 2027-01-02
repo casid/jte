@@ -1920,6 +1920,14 @@ public class TemplateEngineTest {
         assertThat(output.toString()).isEqualTo("test value");
     }
 
+    @Test
+    void namedParamWithCommaBetweenTypeArguments() {
+        givenTemplate("tag/pair.jte", "@param String a\n@param int b = 1\n${a}${b}");
+        givenRawTemplate("@template.tag.pair(a = new java.util.HashMap<String, String>().toString(), b = 2)");
+
+        thenOutputIs("{}2");
+    }
+
     private void givenTemplate(String name, String code) {
         dummyCodeResolver.givenCode(name, code);
     }

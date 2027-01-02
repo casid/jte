@@ -159,6 +159,93 @@ public class TemplateEngine_TrimControlStructures_PlainTest {
         thenOutputIs("hello..\nNext line");
     }
 
+    @Test
+    void emptyLineAfterControlStructure_for() {
+        givenTemplate("""
+                | name |
+                |------|
+                @for(var name : java.util.List.of("a", "b"))
+                | ${name} |
+                @endfor
+
+                Some text
+                """);
+        thenOutputIs("""
+                | name |
+                |------|
+                | a |
+                | b |
+
+                Some text
+                """);
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_forBody() {
+        givenTemplate("@for(int i = 0; i < 2; ++i)\n\n${i}\n@endfor\nend");
+        thenOutputIs("\n0\n\n1\nend");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_ifElse() {
+        givenTemplate("@for(int i = 0; i < 3; ++i)\n@if(i == 0)\n\nfoo\n@elseif(i == 1)\n\nbar\n@else\n\nbaz\n@endif\n@endfor\nend");
+        thenOutputIs("\nfoo\n\nbar\n\nbaz\nend");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_raw() {
+        givenTemplate("@raw\n\n@if\n@endraw\n\nend");
+        thenOutputIs("\n@if\n\nend");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_variable() {
+        givenTemplate("start\n!{var x = 1;}\n\n${x}");
+        thenOutputIs("start\n\n1");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_multiLineVariable() {
+        givenTemplate("start\n!{\n    var x = 1;\n}\n\n${x}");
+        thenOutputIs("start\n\n1");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_comment() {
+        givenTemplate("start\n<%-- comment --%>\n\nend");
+        thenOutputIs("start\n\nend");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_severalEmptyLines() {
+        givenTemplate("@if(true)\nfoo\n@endif\n\n\nend");
+        thenOutputIs("foo\n\n\nend");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_nested() {
+        givenTemplate("@if(true)\n    @if(true)\n        foo\n    @endif\n\n    bar\n@endif\n");
+        thenOutputIs("foo\n\nbar\n");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_nestedWithWhitespace() {
+        givenTemplate("@if(true)\n    @if(true)\n        foo\n    @endif\n    \n    bar\n@endif\n");
+        thenOutputIs("foo\n\nbar\n");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_betweenBlocks() {
+        givenTemplate("@if(true)\nfoo\n@endif\n\n@if(true)\nbar\n@endif\n");
+        thenOutputIs("foo\n\nbar\n");
+    }
+
+    @Test
+    void emptyLineAfterControlStructure_windowsLineEndings() {
+        givenTemplate("@if(true)\r\nfoo\r\n@endif\r\n\r\nend");
+        thenOutputIs("foo\r\n\r\nend");
+    }
+
     private void givenTag(String name, String code) {
         dummyCodeResolver.givenCode("tag/" + name, code);
     }

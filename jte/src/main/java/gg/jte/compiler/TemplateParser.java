@@ -546,6 +546,9 @@ public final class TemplateParser {
         if (previousControlStructureTrimmed == null) {
             firstNonWhitespaceReached = true;
             writeLine = true;
+        } else if (startIndex > 0 && templateCode.charAt(startIndex - 1) == '\n') {
+            // Line break of the control structure is already skipped
+            firstNonWhitespaceReached = true;
         }
 
         for (int j = startIndex; j < endIndex; ++j) {

@@ -141,7 +141,7 @@ The default phase for this goal is `generate-sources`, and it accepts the follow
 | `htmlCommentsPreserved`   | If HTML comments should be preserved in the output                                | `false`                                                        |
 | `binaryStaticContent`     | If to generate a [binary content](binary-rendering.md) resource for each template | `false`                                                        |
 | `packageName`             | The package name, where template classes are generated to                         | [`Constants.PACKAGE_NAME_PRECOMPILED`][constants-package-name] |
-| `targetResourceDirectory` | Directory in which to generate non-java files (resources)                         | None                                                           |
+| `targetResourceDirectory` | Directory in which to generate non-java files (resources). It is added to the project's resources, unless it already is one or is inside the build output directory | `${project.build.directory}/generated-resources/jte`           |
 | `extensions`              | Extensions this template engine should load                                       | None                                                           |
 
 ### Extensions { #generate-extensions }
@@ -209,6 +209,8 @@ The following parameters are available for this extension:
     Available since jte ^^**1.10.0**^^.
 
 An application jar with generated classes can be built into a native binary using [GraalVM native-image](https://www.graalvm.org/reference-manual/native-image/). To support this, this extension generates the necessary configuration files to tell `native-image` about classes loaded by reflection.
+
+The files are written to `META-INF/native-image` in the `targetResourceDirectory`, so they are packaged into the jar.
 
 ##### Example { #native-resources-extension-example }
 

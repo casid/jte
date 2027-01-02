@@ -67,6 +67,13 @@ public class TemplateEngineTest {
         assertThat(throwable).isInstanceOf(TemplateException.class).hasMessageContaining("Failed to render helloWorld.jte, error at helloWorld.jte:1");
     }
 
+    @Test
+    void binaryStaticContent() {
+        TemplateEngine binaryTemplateEngine = TemplateEngine.createPrecompiled(null, ContentType.Html, null, "test.binary");
+        binaryTemplateEngine.render("helloWorld.jte", model, output);
+        thenOutputIs("Hello World");
+    }
+
     private void whenTemplateIsRendered(String templateName) {
         templateEngine.render(templateName, model, output);
     }

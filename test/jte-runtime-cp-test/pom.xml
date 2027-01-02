@@ -95,6 +95,17 @@
                             <goal>generate</goal>
                         </goals>
                     </execution>
+                    <execution>
+                        <id>binary-static-content</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <binaryStaticContent>true</binaryStaticContent>
+                            <packageName>test.binary</packageName>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
 

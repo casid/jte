@@ -78,7 +78,7 @@ public class GeneratorMojo extends AbstractMojo {
 
     /**
      * Directory in which to generate non-java files (resources), such as binary content.
-     * It is added to the resources of the project, unless it is part of the build output directory.
+     * It is added to the resources of the project, unless it already is one or is part of the build output directory.
      * Defaults to 'target/generated-resources/jte'.
      */
     @Parameter(defaultValue = "${project.build.directory}/generated-resources/jte")
@@ -136,10 +136,16 @@ public class GeneratorMojo extends AbstractMojo {
         getLog().info("Successfully generated " + amount + " jte file" + (amount == 1 ? "" : "s") + " in " + duration + "s to " + target);
 
         project.addCompileSourceRoot(targetDirectory);
-        if (Files.isDirectory(resourceTarget) && !resourceTarget.startsWith(project.getBuild().getOutputDirectory())) {
+        if (Files.isDirectory(resourceTarget) && !resourceTarget.startsWith(project.getBuild().getOutputDirectory()) && !isResource(resourceTarget)) {
             Resource resource = new Resource();
             resource.setDirectory(targetResourceDirectory);
             project.addResource(resource);
         }
+    }
+
+    private boolean isResource(Path directory) {
+        Path path = directory.toAbsolutePath().normalize();
+        return project.getResources().stream()
+                .anyMatch(resource -> Paths.get(resource.getDirectory()).toAbsolutePath().normalize().equals(path));
     }
 }
